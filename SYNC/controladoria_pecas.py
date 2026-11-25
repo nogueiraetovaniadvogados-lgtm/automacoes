@@ -372,11 +372,24 @@ def link_onedrive(caminho_y, docx=None, esperas=(0, 20, 40, 60)):
 
 # ------------------------------------------------------------------ Infinitum
 
+class _Fases(dict):
+    """nome -> id. A equipe renomeia fases no Infinitum ('2. Em Análise / Estratégia' virou '2. Em Análise /
+    Em solicitação de documentos', 25/11/2026): sem o nome exato, vale o numero do inicio ('2.')."""
+
+    def get(self, nome, padrao=None):
+        if nome in self:
+            return self[nome]
+        n = re.match(r'\s*(\d+)\.', str(nome or ''))
+        if n:
+            return next((fid for k, fid in self.items() if re.match(r'\s*%s\.' % n.group(1), k)), padrao)
+        return padrao
+
+
 def _inf():
     import infinitum_integration as I
     pop = I.achar_pop(POP_NOME)
     pid = pop['id'] if isinstance(pop, dict) else pop
-    fases = {f['name']: f['id'] for f in I.listar_fases(pid)}
+    fases = _Fases({f['name']: f['id'] for f in I.listar_fases(pid)})
     return I, pid, fases
 
 
@@ -441,7 +454,12 @@ def atualizar_infinitum(p, link, caminho_y, resumo, tipo=None, sem_peca=False, t
         if card:
             # a data de entrega do card = prazo interno (a revisao tem de acabar antes do fatal)
             I.atualizar_card(card['id'], vals, **({'due_date': _dt(p['fatal_interno'])} if p['fatal_interno'] else {}))
-            if fase and card.get('phase_id') != fase:
+            # card esperando documento do cliente (fase 2 + "Necessita de documentação" = Sim) nao pula para a
+            # Revisao: o rascunho fica no card e a equipe o leva adiante quando o documento chegar (25/11/2026)
+            v = I.valores_por_rotulo(card) if card.get('values') else {}
+            esperando = (card.get('phase_id') == fases.get(FASE_DOCUMENTOS)
+                         and _norm(v.get(CAMPO_DOC_CLIENTE)) == 'SIM')
+            if fase and card.get('phase_id') != fase and not esperando:
                 I.mover_card(card['id'], fase)
             return card['id']
         extra = {}
@@ -477,7 +495,9 @@ def atualizar_infinitum(p, link, caminho_y, resumo, tipo=None, sem_peca=False, t
 # Controladoria, com a leitura do motor, o prazo e o advogado responsavel do processo no Infinitum.
 # O que o motor nao decide sozinho vai para "1. Publicacoes" com o motivo: o advogado confere.
 
-_FASE_DA_ACAO = {'CONCLUIR': 'MERO EXPEDIENTE', 'CADASTRAR': '2. Em Análise / Estratégia', 'HUMANO': '1. Publicações'}
+FASE_DOCUMENTOS = '2. Em Análise / Em solicitação de documentos'
+_FASE_DA_ACAO = {'CONCLUIR': 'MERO EXPEDIENTE', 'CADASTRAR': FASE_DOCUMENTOS, 'HUMANO': '1. Publicações'}
+CAMPO_DOC_CLIENTE = 'Necessita de documentação extra do cliente?'
 _ROTULO_ACAO = {'CONCLUIR': 'CONCLUÍDA (ciência, sem prazo nosso)', 'CADASTRAR': 'PRAZO CADASTRADO pela controladoria',
                 'HUMANO': 'CONFERIR: o motor não decidiu sozinho'}
 _cards_cache = {'em': 0, 'lista': None, 'proc': {}, 'pub': {}}
@@ -525,6 +545,9 @@ def _analise(m, acao, motivo):
         linhas.append('Audiência: %s %s' % (aud['data'], aud.get('hora') or ''))
     if conf.get('providencia'):
         linhas.append('Providência: %s' % conf['providencia'])
+    if m.get('contato_cliente') and acao != 'CONCLUIR':
+        linhas.append('TAREFA ADMINISTRATIVA (card em "2. Em Análise / Em solicitação de documentos" até o cliente '
+                      'mandar; só depois vai para a Elaboração): %s' % m['contato_cliente']['pedir'])
     if m.get('avisos'):
         linhas.append('Avisos: %s' % '; '.join(m['avisos'][:6]))
     if acao != 'CONCLUIR':
@@ -596,6 +619,13 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         # concluida nao tem prazo NOSSO (ciencia ou copia da parte contraria): sem prazo fatal no card
         venc = interno = None
     fase_alvo = fases.get(_FASE_DA_ACAO[acao])
+    # prazo nosso que depende do cliente (a equipe, 25/11/2026): o card do prazo vai para a fase 2 (em
+    # solicitacao de documentos), com o administrativo junto no card; so depois a equipe o leva a Elaboracao
+    contato = m.get('contato_cliente') if acao in ('CADASTRAR', 'HUMANO') else None
+    adm = None
+    if contato:
+        fase_alvo = fases.get(FASE_DOCUMENTOS) or fase_alvo
+        adm = _responsavel_contato()
     analise = _analise(m, acao, motivo)
 
     # o card desta publicacao: mesmo processo e mesma data (o Infinitum ja cria parte deles)
@@ -618,6 +648,11 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     extra = {}
     if resp:
         extra = {'assignee_ids': [resp], 'assigned_to': resp}
+    if adm:
+        extra.setdefault('assignee_ids', [])
+        if adm not in extra['assignee_ids']:
+            extra['assignee_ids'] = extra['assignee_ids'] + [adm]
+        extra.setdefault('assigned_to', adm)
     if interno or venc:
         extra['due_date'] = _dt(interno or venc)
     elif acao == 'HUMANO':
@@ -631,9 +666,16 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
             dados.update({'Prazo fatal': _dt(venc), 'Prazo interno': _dt(interno), 'Tipo de publicação': 'Prazo'})
         elif acao == 'CONCLUIR':
             dados['Tipo de publicação'] = 'Mero expediente'
+        if contato:
+            dados.update(_dados_contato(contato, m))
         if card.get('assignee_ids'):
-            extra.pop('assignee_ids', None)
-            extra.pop('assigned_to', None)          # nao tira o card de quem ja esta com ele
+            # nao tira o card de quem ja esta com ele; o administrativo entra junto quando ha pedido ao cliente
+            ja_com = list(card['assignee_ids'])
+            if adm and adm not in ja_com:
+                extra['assignee_ids'] = ja_com + [adm]
+            else:
+                extra.pop('assignee_ids', None)
+            extra.pop('assigned_to', None)
         # Tudo num PUT so (24/11/2026): data de entrega gravada sozinha o Infinitum copia para "Prazo fatal" e
         # "Prazo interno"; e valores sem a entrega zeram a entrega. Sem prazo nosso, os dois campos vao vazios.
         dados = {k: v for k, v in dados.items() if v}
@@ -658,6 +700,8 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         }
         if reg and reg.get('record_id'):
             dados['Processo'] = json.dumps({'record_id': reg['record_id'], 'title': reg.get('title')}, ensure_ascii=False)
+        if contato:
+            dados.update(_dados_contato(contato, m))
         titulo = '%s | Proc. %s | %s' % ((m.get('ato') or 'Intimação').title(), processo, (m.get('cliente') or '').title())
         novo = I.criar_card(pid, titulo[:200], I.montar_valores(pid, {k: v for k, v in dados.items() if v}),
                             fase_alvo, **extra)
@@ -668,6 +712,34 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
               (int(it['id']), card_id, acao, resp, time.time()))
     c.commit()
     return 'card %s %s' % (card_id, como)
+
+
+# ------------------------------------------------------------------ contato com o cliente (tarefa administrativa)
+
+def _responsavel_contato():
+    """user_id de quem pede ao cliente o que o prazo precisa (CONTROLADORIA_RESPONSAVEL_CONTATO: hoje a Evania,
+    depois a Regiane)."""
+    try:
+        import infinitum_dados as D
+        return D.buscar_usuario(_env('CONTROLADORIA_RESPONSAVEL_CONTATO', 'Evania'))
+    except Exception as e:
+        log.warning('responsavel do contato com o cliente: %s', e)
+        return None
+
+
+def _dados_contato(ped, m):
+    """Campos do card do prazo quando ha pedido ao cliente (a equipe, 25/11/2026): um card so, parado na
+    fase 2 ate o documento chegar; o administrativo pede hoje e cobra no proximo dia util."""
+    from app.controladoria_motor import feriados as FER
+    hoje = date.today()
+    cobrar = FER.proximo_dia_util(hoje)
+    texto = ('ADMINISTRATIVO (%s): pedir ao cliente HOJE (%s): %s Por quê: %s Se não chegar, cobrar de novo em %s. '
+             'Avisar o advogado se não chegar até o prazo interno (%s). Quando chegar, anexar/encaminhar e mover o card '
+             'para 3. Elaboração.\nJURÍDICO: %s'
+             % (_env('CONTROLADORIA_RESPONSAVEL_CONTATO', 'Evania'), hoje.strftime('%d/%m/%Y'), ped['pedir'],
+                ped.get('por_que') or '-', cobrar.strftime('%d/%m/%Y'), _br_data(m.get('prazo_fatal_interno')),
+                (m.get('conferencia') or {}).get('providencia') or 'elaborar e protocolar no prazo interno.'))
+    return {CAMPO_DOC_CLIENTE: 'Sim', 'O que será feito?': texto}
 
 
 def card_para_mero_expediente(processo, data_pub, motivo):

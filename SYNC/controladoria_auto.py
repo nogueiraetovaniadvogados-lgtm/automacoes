@@ -49,6 +49,7 @@ log = logging.getLogger('controladoria_auto')
 from app.config import settings  # noqa: E402
 from app.routers import controladoria as C  # noqa: E402
 from app import motor_tarefas as MT  # noqa: E402
+from app.controladoria_motor import contato_cliente as CC  # noqa: E402
 
 POR = 'Controladoria automatica'
 # Atos genericos demais para abrir cadeia sem uma pessoa olhar.
@@ -203,6 +204,16 @@ def main():
         # TODA publicacao ganha card no Infinitum com o advogado responsavel (a equipe, 24/11/2026)
         # so as publicacoes DO DIA (a equipe, 24/11/2026): o acervo antigo nao vira card em massa
         do_dia = hoje in (str(it.get('data') or '')[:10], str(it.get('capturado_em') or '')[:10])
+        # tarefa ADMINISTRATIVA (a equipe, 25/11/2026): prazo nosso que depende do cliente -> o card do prazo vai
+        # para a fase 2 (em solicitacao de documentos) com o administrativo junto, que pede a empresa no mesmo dia
+        contato = None
+        if acao in ('CADASTRAR', 'HUMANO'):
+            try:
+                contato = CC.pedido(m, '%s\n%s' % (it.get('texto') or '', it.get('resumo') or ''))
+            except Exception as e:
+                log.warning('contato da intimacao %s: %s', it.get('id'), e)
+        if contato:
+            m['contato_cliente'] = contato
         if aplicando and do_dia and acao in ('CONCLUIR', 'CADASTRAR', 'HUMANO') and not resultado.startswith('FALHOU'):
             try:
                 import controladoria_pecas as CP
@@ -210,6 +221,8 @@ def main():
                     cp_cards = CP.con()
                 ref = CP.garantir_card(cp_cards, it, m, acao if (permitido or acao == 'HUMANO') else 'HUMANO', motivo)
                 resultado = (resultado + ' | ' if resultado else '') + ref
+                if contato:
+                    resultado += ' (em solicitação de documentos)'
             except Exception as e:
                 log.warning('card da intimacao %s: %s', it.get('id'), e)
                 resultado = (resultado + ' | ' if resultado else '') + 'card FALHOU: %s' % str(e)[:120]
@@ -220,6 +233,7 @@ def main():
             'titularidade': m.get('titularidade'), 'confianca': m.get('confianca'),
             'vencimento': m.get('vencimento'), 'fatal_interno': m.get('prazo_fatal_interno'),
             'cliente': m.get('cliente'), 'acao': acao, 'motivo': motivo, 'resultado': resultado,
+            'contato_cliente': (contato or {}).get('pedir') or '',
             'etapas': ' > '.join('%s (%s)' % (e.get('tipo'), e.get('para') or '') for e in etapas),
             'resumo': str(it.get('resumo') or it.get('texto') or '')[:300].replace('\n', ' '),
         })

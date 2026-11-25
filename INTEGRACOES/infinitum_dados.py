@@ -58,7 +58,7 @@ FASE_DO_TIPO = (
     ('REVIS', '4. Revisão'), ('PROTOCOL', '5. Protocolo'), ('ELABORA', '3. Elaboração'),
     ('PECA', '3. Elaboração'), ('PUBLICA', '1. Publicações'), ('INTIMA', '1. Publicações'),
 )
-FASE_PADRAO = '2. Em Análise / Estratégia'
+FASE_PADRAO = '2. Em Análise / Em solicitação de documentos'   # renomeada pela equipe em 25/11/2026
 
 
 class _Vazio(dict):
@@ -631,6 +631,9 @@ def criar_card_tarefa(tipo, texto, processo=None, responsaveis=(), prazo_fatal=N
     pop, fases = _pop_tarefas()
     fase_nome = _fase_do_tipo(tipo)
     fase_id = next((fid for fid, n in fases.items() if _norm(n) == _norm(fase_nome)), None)
+    num = re.match(r'\s*(\d+)\.', fase_nome or '')
+    if not fase_id and num:     # fase renomeada no Infinitum: vale o numero do inicio ('2.')
+        fase_id = next((fid for fid, n in fases.items() if re.match(r'\s*%s\.' % num.group(1), n or '')), None)
     num = (processo or {}).get('process_number') or ''
     clientes = ' / '.join(c['name'] for c in (processo or {}).get('customers') or []
                           if c['origin'] == 'CLIENTE' and c.get('name'))

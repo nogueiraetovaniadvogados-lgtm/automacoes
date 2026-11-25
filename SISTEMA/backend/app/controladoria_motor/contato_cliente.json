@@ -1,0 +1,47 @@
+{
+ "_doc": "Tarefa ADMINISTRATIVA de contato com o cliente que viabiliza o prazo (a equipe, 25/11/2026: o advogado nao faz o prazo sem que alguem peca antes o documento a empresa, e a empresa demora). Para cada ato com prazo NOSSO: o que pedir ao cliente e por que. 'regras' (texto da publicacao, regex sem acento e minusculo) vem ANTES do ato e refinam o pedido; 'trilhas' limita a regra as trilhas do motor. Editavel pela Controladoria sem mexer em codigo. Ato fora daqui = sem card de contato.",
+ "regras": [
+  {"se": "comprov(e|em|ar|ando|acao)\\b[^.]{0,100}\\bacordo",
+   "pedir": "Comprovantes de pagamento de TODAS as parcelas do acordo ja vencidas (e o termo ou a planilha das parcelas, se houver).",
+   "por_que": "O juiz mandou comprovar a regularidade do pagamento do acordo, sob pena de execucao."},
+  {"se": "(junte|juntar|apresente|apresentar|traga|trazer)\\b[^.]{0,120}(document|comprovante|extrato|holerite|contrato|ctps|procuracao|declaracao)",
+   "trilhas": ["MEIO"],
+   "pedir": "Os documentos indicados no despacho (ver o texto da publicacao).",
+   "por_que": "O juiz mandou juntar documentos no prazo."}
+ ],
+ "atos": {
+  "PAGAMENTO EM EXECUCAO": {
+   "pedir": "Informar ao cliente o valor e a data e obter: o comprovante de pagamento, OU a proposta de acordo/parcelamento, OU a orientacao do cliente sobre a garantia do juizo.",
+   "por_que": "Intimacao para pagar sob pena de penhora."},
+  "PAGAMENTO VOLUNTARIO (CUMPRIMENTO)": {
+   "pedir": "Informar ao cliente o valor e a data e obter: o comprovante de pagamento, OU a proposta de acordo/parcelamento.",
+   "por_que": "Prazo de pagamento voluntario (art. 523 CPC): sem pagamento, multa de 10% e honorarios de 10%."},
+  "CONTESTACAO": {
+   "pedir": "Versao do cliente sobre os fatos e os documentos da defesa (contrato, controles de ponto, holerites, TRCT, comprovantes, politicas internas); na trabalhista, nome do preposto e das testemunhas.",
+   "por_que": "Sem os documentos e a versao do cliente nao ha defesa."},
+  "EMENDA A INICIAL": {
+   "pedir": "Os documentos ou informacoes que o juiz apontou como faltantes (ver o despacho).",
+   "por_que": "Emenda sob pena de indeferimento da inicial."},
+  "JUNTADA DE DOCUMENTOS": {
+   "pedir": "Os documentos pedidos no despacho (ver o texto da publicacao).",
+   "por_que": "Juntada determinada pelo juiz no prazo."},
+  "CUSTAS E DESPESAS": {
+   "pedir": "Avisar o cliente do valor e obter a autorizacao e o pagamento da guia (ou os dados para emiti-la).",
+   "por_que": "Custas no prazo: sem recolhimento o ato nao sai."},
+  "CUSTAS E PREPARO": {
+   "pedir": "Avisar o cliente do valor das custas e do deposito recursal e obter a autorizacao e o pagamento das guias.",
+   "por_que": "Sem preparo o recurso e deserto."},
+  "ESPECIFICACAO DE PROVAS": {
+   "pedir": "Nomes e contatos das testemunhas e os documentos que o cliente ainda tem; posicao do cliente sobre acordo.",
+   "por_que": "Prazo para especificar provas: o que nao for indicado agora preclui."},
+  "INTIMACAO DE TESTEMUNHAS": {
+   "pedir": "Nome completo, endereco e contato das testemunhas do cliente.",
+   "por_que": "Rol/intimacao de testemunhas no prazo."},
+  "DADOS BANCARIOS / CADASTRAIS": {
+   "pedir": "Dados bancarios (ou cadastrais) atualizados do cliente.",
+   "por_que": "O juizo pediu os dados para liberar valores ou atualizar o cadastro."},
+  "BLOQUEIO SISBAJUD": {
+   "pedir": "Avisar o cliente do bloqueio e pedir os extratos da conta atingida (se for salario, poupanca ate 40 salarios ou verba impenhoravel).",
+   "por_que": "Prazo curto (5 dias) para alegar impenhorabilidade ou excesso."}
+ }
+}
