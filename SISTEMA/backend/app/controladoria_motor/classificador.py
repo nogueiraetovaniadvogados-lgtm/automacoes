@@ -260,6 +260,29 @@ def grau_do_texto(texto_norm: str, orgao: str = '') -> int:
 _SIGILOSO = re.compile(r'processo sigiloso|documento e sigiloso|consulte os autos digitais')
 
 
+_PAUTA_DE_ED = re.compile(r'embargos de declaracao(?: civel| criminal| trabalhista| em)?|\bembdecciv\b|\bed[- ]?civ')
+
+
+def _fatal_da_pauta(sessao, tribunal='', orgao=''):
+    """Virtual: ultimo dia util ANTES do limite de 48h (destaque/sustentacao). Presencial: o dia da sessao."""
+    if not sessao.get('virtual'):
+        return sessao['data']
+    from datetime import datetime as _dt, timedelta as _td
+    from . import feriados as FER
+    hora = sessao.get('hora') or '00:00'
+    try:
+        inicio = _dt.fromisoformat('%sT%s' % (sessao['data'][:10], hora[:5]))
+    except ValueError:
+        inicio = _dt.fromisoformat(sessao['data'][:10] + 'T00:00')
+    limite = inicio - _td(hours=48)
+    uf = MP.uf_do_tribunal(tribunal) if hasattr(MP, 'uf_do_tribunal') else ''
+    # limite cedo (antes do meio-dia): o dia do limite nao serve, o fatal e o dia util anterior
+    d = limite.date() if limite.hour >= 12 else limite.date() - _td(days=1)
+    while not FER.eh_dia_util(d, uf, ''):
+        d -= _td(days=1)
+    return d.isoformat()
+
+
 _IMPULSO_ATOS = {'EMENDA A INICIAL', 'JUNTADA DE DOCUMENTOS', 'REPLICA / MANIFESTACAO SOBRE DEFESA', 'REPLICA'}
 _IMPULSO_TEXTO = re.compile(r'prosseguimento|andamento do feito|certidao (?:do oficial )?negativa|mandado (?:cumprido )?negativo'
                             r'|(?:indique|indicar|informe|informar)\b.{0,40}endereco|novo endereco|endereco atualizado'
@@ -499,6 +522,14 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
         cfg = _CATALOGO[ramo][ato]
         confianca = 0.9
         ranking = ranking or [(1.0, ato, cfg, ['pauta de julgamento'])]
+        # Pauta de EMBARGOS DE DECLARACAO = mera ciencia: o escritorio nao apresenta memoriais em ED, a peca ja
+        # explica o pedido, e ED nao admite sustentacao oral (art. 937 CPC) (Dr. Thiago, 26/11/2026)
+        if _PAUTA_DE_ED.search(tnorm[:700]) and 'CIENCIA / MERO EXPEDIENTE' in _CATALOGO.get(ramo, {}):
+            ato = 'CIENCIA / MERO EXPEDIENTE'
+            cfg = _CATALOGO[ramo][ato]
+            evidencias.append('pauta de julgamento de EMBARGOS DE DECLARACAO: mera ciencia (sem memoriais em ED)')
+            avisos.append('Pauta de julgamento de embargos de declaracao: ciencia - o escritorio nao apresenta memoriais em ED.')
+            sessao = dict(sessao, ed=True)
 
     # Constricao determinada a favor do nosso cliente exequente (Ana Paula 1000489-50, 24/11/2026):
     # "determino a realizacao dos convenios de praxe" (SISBAJUD/RENAJUD...) sem prazo para nos e ciencia;
@@ -625,14 +656,19 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
                 prazos.append(pp)
                 evidencias.append(f"prazo paralelo '{par_nome}' aberto junto com '{ato}'")
     if sessao and ato == 'PAUTA DE JULGAMENTO':
-        # o "prazo" e a sessao; o interno (2 uteis antes) e o limite da decisao, que cobre
-        # o destaque/oposicao de 48h do julgamento virtual e a entrega dos memoriais
+        # Sessao VIRTUAL: destaque/oposicao e sustentacao ate 48h ANTES do inicio; o fatal e o ultimo dia util
+        # antes desse limite, nao o dia da sessao (caso 1001409-83.2026.8.26.0001: sessao 03/12 00:01 -> limite
+        # 01/12 00:01 -> fatal 30/11) (Dr. Thiago, 26/11/2026). Presencial: fatal = dia da sessao. Interno: 2 uteis antes.
         from . import feriados as FER
-        interno = FER.prazo_interno(sessao['data'], 2)
+        fatal = _fatal_da_pauta(sessao, tribunal, orgao)
+        interno = FER.prazo_interno(fatal, 2)
         prazos = [{'ato': ato, 'fonte_prazo': 'sessao', 'fatal': False, 'base_legal': base_legal, 'paralelo': False,
                    'dias': None, 'contagem': None, 'disponibilizacao': str(disp or '')[:10],
-                   'vencimento': sessao['data'], 'prazo_fatal_interno': interno.isoformat() if interno else None,
-                   'hora': sessao['hora'], 'virtual': sessao['virtual']}]
+                   'vencimento': fatal, 'prazo_fatal_interno': interno.isoformat() if interno else None,
+                   'sessao_data': sessao['data'], 'hora': sessao['hora'], 'virtual': sessao['virtual']}]
+        if fatal != sessao['data']:
+            evidencias.append('fatal da pauta virtual = %s (ultimo dia util antes do limite de 48h da sessao de %s %s)'
+                              % (fatal, sessao['data'], sessao['hora'] or ''))
     # despacho composto: audiencia designada junto com outro prazo (a equipe, 06/10/2026)
     audiencia = None
     if 'AUDIENCIA' not in ato and 'PERICIA' not in ato and not sessao and not _so_cabecalho(tnorm):
@@ -827,7 +863,8 @@ if __name__ == '__main__':   # bateria rapida: python -m app.controladoria_motor
              'DESPACHO No 1001409-83.2026.8.26.0001/50000 - Embargos de Declaracao Civel - Embargte: FULANA - '
              'SESSAO DE JULGAMENTO NA MODALIDADE VIRTUAL - Data da pauta: 03/12/2026 as 00:01 Numero da pauta: 381 '
              'Eventuais pedidos de DESTAQUE ate 48 horas antes do inicio da sessao. Omissao, contradicao.'},
-             'PAUTA DE JULGAMENTO', 1),
+             # pauta de ED = mera ciencia: sem memoriais em ED (Dr. Thiago, 26/11/2026)
+             'CIENCIA / MERO EXPEDIENTE', 1),
             ('pauta presencial PJe-TRT', {'tribunal': 'TRT2', 'orgao': '19a Turma', 'texto':
              'PAUTA DE JULGAMENTO Orgao julgador: 19a Turma Sessao: Ordinaria Presencial Data da sessao: 17/12/2026, '
              'as 13:15 ficam as partes e seus advogados intimados de que o processo foi incluido na pauta.'},

@@ -71,6 +71,8 @@ def _garantir_tabelas(con):
     con.execute('CREATE TABLE IF NOT EXISTS controladoria_auto_log (id INTEGER PRIMARY KEY AUTOINCREMENT, '
                 'intimacao_id INTEGER, processo TEXT, acao TEXT, motivo TEXT, aplicado INTEGER, '
                 'detalhe TEXT, em REAL)')
+    con.execute('CREATE TABLE IF NOT EXISTS controladoria_segurar (intimacao_id INTEGER PRIMARY KEY, motivo TEXT, '
+                'por TEXT, em REAL)')
     con.commit()
 
 
@@ -78,6 +80,10 @@ def decidir(con, it, m, nivel, conf_min, uf):
     """(acao, motivo, etapas). Nunca grava nada."""
     if it.get('tratada'):
         return 'IGNORAR', 'ja tratada no SYNC', []
+    # SEGURADAS a pedido do Dr. Thiago: nunca concluir sozinha (tabela controladoria_segurar, 26/11/2026)
+    seg = con.execute('SELECT motivo FROM controladoria_segurar WHERE intimacao_id=?', (int(it['id']),)).fetchone()
+    if seg:
+        return 'HUMANO', 'segurada a pedido: %s' % (seg[0] or 'nao concluir automaticamente'), []
     if not m:
         return 'HUMANO', 'motor sem resultado', []
     if m.get('sugestao_conclusao'):
@@ -145,6 +151,10 @@ def aplicar(con, it, m, acao, motivo, etapas, uf, segura_irma=False):
                     'VALUES(?,?,?,?,?,?)', (int(it['id']), 1, POR, 'auto-ciencia', motivo[:300], time.time()))
         con.commit()
         C._cache_marca_tratadas([it['id']], True)
+        if str(motivo).lower().startswith('ja conferida'):
+            # ja conferida = ha tarefa aberta para esta publicacao: o card pertence a essas tarefas e NAO vai para
+            # Mero Expediente (memoriais da 1001409-83.2026.8.26.0001 quase sairam da Revisao, 24/11/2026)
+            return 'tratada no SYNC (ja conferida: card mantido onde esta)'
         try:
             import controladoria_pecas as CP
             card = CP.card_para_mero_expediente(it.get('processo'), it.get('data'), motivo)
