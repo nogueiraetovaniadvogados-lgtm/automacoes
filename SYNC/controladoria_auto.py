@@ -117,7 +117,16 @@ def decidir(con, it, m, nivel, conf_min, uf):
     return 'CADASTRAR', 'prazo nosso, confianca %.2f, %s' % (m.get('confianca'), m.get('ato')), etapas
 
 
-def aplicar(con, it, m, acao, motivo, etapas, uf):
+def aplicar(con, it, m, acao, motivo, etapas, uf, segura_irma=False):
+    if acao == 'CONCLUIR' and segura_irma:
+        # O SYNC trata a PUBLICACAO inteira: concluir esta copia la marcava tratada tambem a copia NOSSA, antes de o
+        # motor decidir sobre ela (caso 1001781-30.2026.5.02.0040, 25/11/2026). Ate a outra copia ter decisao, esta
+        # fica concluida so no sistema, e o card da publicacao (o mesmo das duas copias) nao vai para Mero Expediente.
+        con.execute('INSERT OR REPLACE INTO sync_intim_tratamento(id,tratada,por,regra,motivo,criado_em) '
+                    'VALUES(?,?,?,?,?,?)', (int(it['id']), 1, POR, 'auto-ciencia-local', motivo[:300], time.time()))
+        con.commit()
+        return ('concluida SO NO SISTEMA: a outra copia desta publicacao aguarda decisao (o SYNC trataria as duas); '
+                'card nao movido')
     if acao == 'CONCLUIR':
         C._sync_tratar(it['id'])
         con.execute('INSERT OR REPLACE INTO sync_intim_tratamento(id,tratada,por,regra,motivo,criado_em) '
@@ -187,18 +196,30 @@ def main():
         log.info('so as publicacoes de %s: %d pendente(s)', a.data, len(intims))
         if not intims:
             return
+    # 1a passada: decide TODAS antes de aplicar qualquer uma, para saber se a outra copia da mesma publicacao
+    # (mesmo processo, mesma data) tambem sera concluida (25/11/2026)
+    decisoes = {}
+    for it in intims:
+        m = motor.get(it.get('id')) or {}
+        try:
+            decisoes[it.get('id')] = decidir(con, it, m, nivel, conf_min, C._uf_da_intimacao(it))
+        except Exception as e:
+            decisoes[it.get('id')] = ('HUMANO', 'erro ao decidir: %s' % str(e)[:150], [])
+    grupos = {}
+    for it in intims:
+        grupos.setdefault((it.get('processo'), str(it.get('data') or '')[:10]), []).append(it.get('id'))
+
     for it in intims:
         m = motor.get(it.get('id')) or {}
         uf = C._uf_da_intimacao(it)
-        try:
-            acao, motivo, etapas = decidir(con, it, m, nivel, conf_min, uf)
-        except Exception as e:
-            acao, motivo, etapas = 'HUMANO', 'erro ao decidir: %s' % str(e)[:150], []
+        acao, motivo, etapas = decisoes[it.get('id')]
+        irmas = [i for i in grupos[(it.get('processo'), str(it.get('data') or '')[:10])] if i != it.get('id')]
+        segura_irma = acao == 'CONCLUIR' and any(decisoes[i][0] not in ('CONCLUIR', 'IGNORAR') for i in irmas)
         permitido = (acao == 'CONCLUIR' and nivel >= 1) or (acao == 'CADASTRAR' and nivel >= 2)
         resultado = ''
         if aplicando and permitido:
             try:
-                resultado = aplicar(con, it, m, acao, motivo, etapas, uf)
+                resultado = aplicar(con, it, m, acao, motivo, etapas, uf, segura_irma)
                 MT.historico(con, 'intimacao', it['id'], 'auto-' + acao.lower(), resultado or motivo, POR)
             except Exception as e:
                 resultado = 'FALHOU: %s' % str(getattr(e, 'detail', e))[:200]
@@ -209,6 +230,8 @@ def main():
             con.commit()
         elif acao in ('CONCLUIR', 'CADASTRAR'):
             resultado = 'faria (simulacao)' if permitido or not aplicando else 'fora do nivel %s' % nivel
+            if segura_irma:
+                resultado += ' - so no sistema: a outra copia desta publicacao aguarda decisao'
         # TODA publicacao ganha card no Infinitum com o advogado responsavel (a equipe, 24/11/2026)
         # so as publicacoes DO DIA (a equipe, 24/11/2026): o acervo antigo nao vira card em massa
         do_dia = hoje in (str(it.get('data') or '')[:10], '' if a.data else str(it.get('capturado_em') or '')[:10])
@@ -222,7 +245,9 @@ def main():
                 log.warning('contato da intimacao %s: %s', it.get('id'), e)
         if contato:
             m['contato_cliente'] = contato
-        if aplicando and do_dia and acao in ('CONCLUIR', 'CADASTRAR', 'HUMANO') and not resultado.startswith('FALHOU'):
+        # copia contraria segurada: o card e o mesmo da copia NOSSA; quem decide o card e a outra copia
+        if aplicando and do_dia and acao in ('CONCLUIR', 'CADASTRAR', 'HUMANO') and not resultado.startswith('FALHOU') \
+                and not segura_irma:
             try:
                 import controladoria_pecas as CP
                 if cp_cards is None:
