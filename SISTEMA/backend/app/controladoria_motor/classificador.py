@@ -260,6 +260,42 @@ def grau_do_texto(texto_norm: str, orgao: str = '') -> int:
 _SIGILOSO = re.compile(r'processo sigiloso|documento e sigiloso|consulte os autos digitais')
 
 
+_IMPULSO_ATOS = {'EMENDA A INICIAL', 'JUNTADA DE DOCUMENTOS', 'REPLICA / MANIFESTACAO SOBRE DEFESA', 'REPLICA'}
+_IMPULSO_TEXTO = re.compile(r'prosseguimento|andamento do feito|certidao (?:do oficial )?negativa|mandado (?:cumprido )?negativo'
+                            r'|(?:indique|indicar|informe|informar)\b.{0,40}endereco|novo endereco|endereco atualizado'
+                            # o classificador as vezes le estes como manifestacao generica: o texto decide
+                            r'|emend\w*\b.{0,40}inicial|junt\w*\b.{0,60}documento|\breplica\b')
+_AUTOR_NO_TEXTO = re.compile(r'parte autora|parte exequente|\bo autor\b|\ba autora\b|\bexequente\b|\breclamante\b')
+IMPULSO_DIA = 5          # o interno cai no 5o dia util da contagem
+IMPULSO_MIN_DIAS = 10    # prazos menores (ex.: 5 dias) ficam na regra de 2 uteis antes do fatal
+
+
+def _interno_impulso(prazos, ato, tnorm, nosso_polo, evidencias):
+    """Somos autor/exequente e o ato impulsiona o processo (emenda, juntada, replica, prosseguimento, endereco
+    do reu): o interno do prazo principal vai para o 5o dia util da contagem do tribunal. Sugestao: a equipe pode
+    mudar a data no card."""
+    impulso = ato in _IMPULSO_ATOS or bool(_IMPULSO_TEXTO.search(tnorm or ''))
+    ativo = nosso_polo == 'ativo' or (not nosso_polo and (ato == 'EMENDA A INICIAL' or bool(_AUTOR_NO_TEXTO.search(tnorm or ''))))
+    if not (impulso and ativo):
+        return
+    from datetime import date as _date
+    from . import feriados as FER
+    for p in prazos:
+        if p.get('paralelo') or p.get('compromisso') or not p.get('inicio_contagem') or not p.get('vencimento'):
+            continue
+        if (p.get('dias') or 0) < IMPULSO_MIN_DIAS:
+            continue
+        cur = _date.fromisoformat(str(p['inicio_contagem'])[:10])
+        for _ in range(IMPULSO_DIA - 1):
+            cur = FER.proximo_dia_util(cur, p.get('uf') or '', p.get('comarca') or '')
+        if cur.isoformat() < str(p.get('prazo_fatal_interno') or '9999'):
+            p['prazo_fatal_interno_padrao'] = p.get('prazo_fatal_interno')
+            p['prazo_fatal_interno'] = cur.isoformat()
+            p['regra_interno'] = 'impulso'
+            evidencias.append('prazo interno no %do dia util (%s): somos os interessados em que o processo ande'
+                              % (IMPULSO_DIA, cur.isoformat()))
+
+
 def _corpo(texto_norm):
     """O texto sem o cabecalho de sistema.
 
@@ -666,6 +702,11 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
                               % '; '.join(destinatarios)[:80])
     elif lado == 'cliente':
         evidencias.append('copia enderecada ao nosso cliente (%s)' % '; '.join(destinatarios)[:80])
+
+    # Prazo de IMPULSO (Dr. Thiago, 25/11/2026): quando o nosso cliente e autor/exequente e o ato serve para o
+    # processo andar, o interno e o 5o dia util da contagem, nao 2 uteis antes do fatal. So prazos de 10+ dias.
+    if titularidade_val == 'NOSSO' and prazos:
+        _interno_impulso(prazos, ato, tnorm, nosso_polo, evidencias)
 
     responsavel, parceiro = _responsavel(trilha, processo)
     if parceiro:

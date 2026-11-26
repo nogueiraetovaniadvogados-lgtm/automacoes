@@ -605,6 +605,9 @@ def _prazos_e_tarefas(m):
                       _FONTE.get(p.get('fonte_prazo'), p.get('fonte_prazo') or '-'),
                       'FATAL (perdeu, precluiu)' if p.get('fatal') else 'não fatal',
                       _br_data(p.get('vencimento')), _br_data(p.get('prazo_fatal_interno'))))
+        if p.get('regra_interno') == 'impulso':
+            out.append('  -> prazo interno no 5º dia útil: somos os interessados em que o processo ande (sugestão; a '
+                       'equipe pode mudar a data). Pela regra geral seria %s.' % _br_data(p.get('prazo_fatal_interno_padrao')))
     try:
         from app import motor_tarefas as MT
         from datetime import date as _d
