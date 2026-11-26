@@ -82,6 +82,18 @@ def decidir(con, it, m, nivel, conf_min, uf):
         return 'HUMANO', 'motor sem resultado', []
     if m.get('sugestao_conclusao'):
         s = m['sugestao_conclusao']
+        # ciencia pura: quem fez o pedido que gerou o despacho? Se foi o ESCRITORIO, uma pessoa confere se o que
+        # pedimos foi atendido; resposta a pedido da parte contraria segue como ciencia (Dr. Thiago, 26/11/2026)
+        if str(s.get('rotulo') or '').lower().startswith('ciencia'):
+            try:
+                from app.controladoria_motor import autor_peticao as AP
+                qp = AP.quem_peticionou(it.get('processo'), it.get('data'))
+            except Exception as e:
+                qp = {'autor': 'desconhecido'}
+                log.warning('autor da peticao %s: %s', it.get('processo'), e)
+            if qp.get('autor') == 'nosso':
+                return 'HUMANO', ('ciencia, mas o despacho responde a peticao NOSSA juntada em %s: conferir se o pedido '
+                                  'foi atendido antes de concluir' % qp.get('data')), []
         return 'CONCLUIR', '%s: %s' % (s.get('rotulo'), s.get('motivo')), []
     falta = []
     if m.get('titularidade') != 'NOSSO':
