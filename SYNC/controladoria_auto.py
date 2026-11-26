@@ -19,6 +19,7 @@ Uso:
   python SYNC/controladoria_auto.py               simula (nao grava nada no SYNC nem em tarefas)
   python SYNC/controladoria_auto.py --aplicar     executa o que o nivel do .env permite
   python SYNC/controladoria_auto.py --atualizar   puxa do SYNC antes (se o servidor nao estiver rodando)
+  python SYNC/controladoria_auto.py --data 2026-11-23 --aplicar   reprocessa so as publicacoes desse dia
 
 Sempre grava a planilha do que fez (ou faria) em SISTEMA/backend/relatorios_controladoria/.
 """
@@ -153,6 +154,7 @@ def main():
     ap.add_argument('--aplicar', action='store_true', help='executa (sem isto so simula)')
     ap.add_argument('--atualizar', action='store_true', help='puxa do SYNC antes de decidir')
     ap.add_argument('--nivel', type=int, help='sobrepoe CONTROLADORIA_AUTO_NIVEL')
+    ap.add_argument('--data', help='AAAA-MM-DD: roda so as publicacoes dessa data (disponibilizacao), como se fosse o dia')
     a = ap.parse_args()
 
     nivel = a.nivel if a.nivel is not None else int(_cfg('CONTROLADORIA_AUTO_NIVEL', 0) or 0)
@@ -179,6 +181,12 @@ def main():
     linhas, cont = [], {}
     cp_cards = None
     hoje = datetime.now().strftime('%Y-%m-%d')
+    if a.data:      # reprocessar um dia (testes, 25/11/2026): so as publicacoes da data, tratadas como do dia
+        hoje = a.data
+        intims = [it for it in intims if str(it.get('data') or '')[:10] == a.data]
+        log.info('so as publicacoes de %s: %d pendente(s)', a.data, len(intims))
+        if not intims:
+            return
     for it in intims:
         m = motor.get(it.get('id')) or {}
         uf = C._uf_da_intimacao(it)
@@ -203,7 +211,7 @@ def main():
             resultado = 'faria (simulacao)' if permitido or not aplicando else 'fora do nivel %s' % nivel
         # TODA publicacao ganha card no Infinitum com o advogado responsavel (a equipe, 24/11/2026)
         # so as publicacoes DO DIA (a equipe, 24/11/2026): o acervo antigo nao vira card em massa
-        do_dia = hoje in (str(it.get('data') or '')[:10], str(it.get('capturado_em') or '')[:10])
+        do_dia = hoje in (str(it.get('data') or '')[:10], '' if a.data else str(it.get('capturado_em') or '')[:10])
         # tarefa ADMINISTRATIVA (a equipe, 25/11/2026): prazo nosso que depende do cliente -> o card do prazo vai
         # para a fase 2 (em solicitacao de documentos) com o administrativo junto, que pede a empresa no mesmo dia
         contato = None
@@ -221,8 +229,10 @@ def main():
                     cp_cards = CP.con()
                 ref = CP.garantir_card(cp_cards, it, m, acao if (permitido or acao == 'HUMANO') else 'HUMANO', motivo)
                 resultado = (resultado + ' | ' if resultado else '') + ref
-                if contato:
+                if contato and ref.endswith(('criado', 'atualizado')):
                     resultado += ' (em solicitação de documentos)'
+                elif ref and not ref.endswith(('criado', 'atualizado')):
+                    resultado += ' (já existia, mantido)'
             except Exception as e:
                 log.warning('card da intimacao %s: %s', it.get('id'), e)
                 resultado = (resultado + ' | ' if resultado else '') + 'card FALHOU: %s' % str(e)[:120]

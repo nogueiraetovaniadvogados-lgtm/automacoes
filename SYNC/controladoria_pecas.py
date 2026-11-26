@@ -412,7 +412,8 @@ def achar_card(I, pid, fases, processo, data_pub):
 
 
 def _dt(d):
-    return ('%sT00:00:00Z' % str(d)[:10]) if d else None
+    # meio-dia UTC (9h em Brasilia): meia-noite UTC cai na vespera no fuso de SP na agenda do Infinitum (25/11/2026)
+    return ('%sT12:00:00Z' % str(d)[:10]) if d else None
 
 
 def atualizar_infinitum(p, link, caminho_y, resumo, tipo=None, sem_peca=False, texto_peca=''):
@@ -463,9 +464,9 @@ def atualizar_infinitum(p, link, caminho_y, resumo, tipo=None, sem_peca=False, t
                 I.mover_card(card['id'], fase)
             return card['id']
         extra = {}
-        resp = _env('INFINITUM_RESPONSAVEL_PADRAO')
-        if resp:
-            extra = {'assignee_ids': [resp], 'assigned_to': resp}
+        equipe = _equipe_do_card(p['processo'], _responsavel_do_processo(p['processo'])[0])
+        if equipe:
+            extra = {'assignee_ids': equipe, 'assigned_to': equipe[0]}
         if p['fatal_interno']:
             extra['due_date'] = _dt(p['fatal_interno'])
         d = dict(d, **{'Número do Processo': _digitos(p['processo']), 'Tribunal': p['tribunal'] or '',
@@ -521,6 +522,36 @@ def _responsavel_do_processo(numero):
             log.warning('responsavel do processo %s: %s', numero, e)
         _cards_cache['proc'][numero] = (rid or _env('INFINITUM_RESPONSAVEL_PADRAO') or None, reg)
     return _cards_cache['proc'][numero]
+
+
+def segmento_justica(numero):
+    """Digito J da numeracao unica do CNJ (NNNNNNN-DD.AAAA.J.TR.OOOO): 5 = Trabalho, 8 = Estadual, 4 = Federal..."""
+    d = _digitos(numero)
+    return d[13] if len(d) == 20 else None
+
+
+def _usuario(nome):
+    try:
+        import infinitum_dados as D
+        return D.buscar_usuario(nome) if nome else None
+    except Exception as e:
+        log.warning('usuario %r no Infinitum: %s', nome, e)
+        return None
+
+
+def _equipe_do_card(processo, resp_cadastro=None, adm=None):
+    """Responsaveis do card do prazo (a equipe, 25/11/2026), nesta ordem:
+    1. advogado executor pelo segmento da Justica: Trabalho (5) -> CONTROLADORIA_ADVOGADO_TRABALHO (Thiago);
+       todos os outros -> CONTROLADORIA_ADVOGADO_PADRAO (Joao);
+    2. a controller, dona do controle do prazo fatal (CONTROLADORIA_CONTROLLER, a Evania);
+    3. quem ja consta no cadastro do processo e quem pede documento ao cliente (ninguem sai)."""
+    nome_adv = (_env('CONTROLADORIA_ADVOGADO_TRABALHO', 'Thiago Tovani') if segmento_justica(processo) == '5'
+                else _env('CONTROLADORIA_ADVOGADO_PADRAO', 'João Guilherme Alvares de Farias'))
+    out = []
+    for u in (_usuario(nome_adv), _usuario(_env('CONTROLADORIA_CONTROLLER', 'Evania')), resp_cadastro, adm):
+        if u and u not in out:
+            out.append(u)
+    return out
 
 
 def _analise(m, acao, motivo):
@@ -645,14 +676,8 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         except Exception:
             card = None
 
-    extra = {}
-    if resp:
-        extra = {'assignee_ids': [resp], 'assigned_to': resp}
-    if adm:
-        extra.setdefault('assignee_ids', [])
-        if adm not in extra['assignee_ids']:
-            extra['assignee_ids'] = extra['assignee_ids'] + [adm]
-        extra.setdefault('assigned_to', adm)
+    equipe = _equipe_do_card(processo, resp, adm)
+    extra = {'assignee_ids': equipe, 'assigned_to': equipe[0]} if equipe else {}
     if interno or venc:
         extra['due_date'] = _dt(interno or venc)
     elif acao == 'HUMANO':
@@ -669,10 +694,11 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         if contato:
             dados.update(_dados_contato(contato, m))
         if card.get('assignee_ids'):
-            # nao tira o card de quem ja esta com ele; o administrativo entra junto quando ha pedido ao cliente
+            # nao tira o card de quem ja esta com ele: so acrescenta o advogado do segmento e a controller
             ja_com = list(card['assignee_ids'])
-            if adm and adm not in ja_com:
-                extra['assignee_ids'] = ja_com + [adm]
+            novos = ja_com + [u for u in equipe if u not in ja_com]
+            if novos != ja_com:
+                extra['assignee_ids'] = novos
             else:
                 extra.pop('assignee_ids', None)
             extra.pop('assigned_to', None)

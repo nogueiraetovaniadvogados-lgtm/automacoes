@@ -642,7 +642,7 @@ def criar_card_tarefa(tipo, texto, processo=None, responsaveis=(), prazo_fatal=N
     if num:
         dados['Número do Processo'] = num
     if prazo_fatal:
-        dados['Prazo fatal'] = '%sT00:00:00Z' % _data(prazo_fatal)
+        dados['Prazo fatal'] = '%sT12:00:00Z' % _data(prazo_fatal)   # 9h em Brasilia: nao cai na vespera
     if processo and processo.get('record_id'):
         dados['Processo'] = json.dumps({'record_id': processo['record_id'], 'title': processo.get('title')},
                                        ensure_ascii=False)
