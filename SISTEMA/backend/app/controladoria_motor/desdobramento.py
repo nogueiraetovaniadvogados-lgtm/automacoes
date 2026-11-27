@@ -9,6 +9,7 @@ O que sai daqui (lista de etapas; cada etapa vira um card no Infinitum):
   - para o prazo que depende do cliente, uma TAREFA da controller (pedir documento ou perguntar), na fase 2,
     com entrega 5 dias uteis antes do interno do prazo;
   - a cadeia da AUDIENCIA (memoria cadeia-audiencia). Ela substitui os lembretes do POP 18:
+      na data da publicacao (qualquer audiencia): avisar o cliente (controller);
       21 dias corridos antes: agendar com o cliente a reuniao dele e das testemunhas (controller);
       15 dias corridos antes: reuniao com cliente e testemunhas (advogado);
       se o despacho manda comprovar o convite as testemunhas: convite e juntada, 3 dias uteis antes (advogado);
@@ -169,6 +170,11 @@ def cadeia_audiencia(aud, tnorm, hoje=None, publicacao=None):
             et.append({'chave': chave, 'tipo': tipo, 'dono': dono, 'entrega': d.isoformat(), 'fatal': None,
                        'fase': '1', 'oque': oque})
 
+    # qualquer audiencia (Dr. Thiago, 27/11/2026): avisar o cliente na data da publicacao
+    pub = _d(publicacao) or hoje
+    add('aud:avisar_cliente', 'Avisar cliente da audiência', 'controller', max(pub, hoje),
+        'Avisar o cliente da audiência designada, com data, hora e local ou link%s. %s'
+        % ('; pedir que já pense nas testemunhas' if com_testemunha else '', desc))
     if com_testemunha:
         add('aud:agendar_reuniao', 'Agendar reunião com cliente e testemunhas', 'controller',
             _util_ou_antes(dia - timedelta(days=21)),
@@ -181,11 +187,7 @@ def cadeia_audiencia(aud, tnorm, hoje=None, publicacao=None):
                 'O despacho manda cientificar as testemunhas e COMPROVAR nos autos até a audiência; sem isso só são '
                 'ouvidas as que comparecerem espontaneamente. Juntar os prints do convite. Peça curta. ' + desc)
     else:
-        # sem instrucao (conciliacao/inicial), Dr. Thiago 27/11/2026: avisar o cliente na data da publicacao;
-        # lembretes por ligacao 1 semana antes e 2 dias uteis antes, WhatsApp 1 dia util antes
-        pub = _d(publicacao) or hoje
-        add('aud:avisar_cliente', 'Avisar cliente da audiência', 'controller', max(pub, hoje),
-            'Avisar o cliente da audiência designada, com data, hora e local ou link. ' + desc)
+        # sem instrucao (conciliacao/inicial), Dr. Thiago 27/11/2026: ligacao 1 semana antes, alem das de sempre
         add('aud:ligacao_semana', 'Lembrete por ligação (1 semana) - audiência', 'controller',
             _util_ou_antes(dia - timedelta(days=7)), 'Ligar para o cliente lembrando da audiência (1 semana antes). ' + desc)
         avisos.append('Audiência %s sem instrução: cadeia sem reunião. Conferir se tem testemunha.' % (esp or '?'))
@@ -253,6 +255,7 @@ def _bateria():
         ('tarefa:gratuidade', '2026-12-09', None),
         ('prazo:10:testemunha_fora', '2026-12-09', '2026-12-11'),
         ('prazo:15:gratuidade', '2026-12-16', '2026-12-18'),
+        ('aud:avisar_cliente', '2026-11-27', None),
         ('aud:agendar_reuniao', '2027-02-17', None),
         ('aud:reuniao', '2027-02-23', None),
         ('aud:convite', '2027-03-05', None),
