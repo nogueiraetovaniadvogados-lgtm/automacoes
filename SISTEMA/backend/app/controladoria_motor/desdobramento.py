@@ -201,7 +201,7 @@ def cadeia_audiencia(aud, tnorm, hoje=None, publicacao=None):
     return et, avisos
 
 
-def desdobrar(texto, disp, tribunal='', orgao='', audiencia=None, hoje=None):
+def desdobrar(texto, disp, tribunal='', orgao='', audiencia=None, hoje=None, nosso_polo=None):
     """Lista de etapas (cards) do despacho composto + avisos. Vazia quando o despacho e simples
     (um prazo so, sem tarefa com o cliente e sem audiencia)."""
     hoje = hoje or date.today()
@@ -230,9 +230,42 @@ def desdobrar(texto, disp, tribunal='', orgao='', audiencia=None, hoje=None):
         ea, av = cadeia_audiencia(audiencia, tnorm, hoje, pub)
         etapas += ea
         avisos += av
+    cob = cobranca_diligencia(tnorm, nosso_polo, disp, hoje)
+    if cob:
+        etapas.append(cob)
     simples = len([e for e in etapas if e.get('prazo')]) <= 1 and not any(
-        e['chave'].startswith(('tarefa:', 'aud:')) for e in etapas)
+        e['chave'].startswith(('tarefa:', 'aud:', 'cobranca:')) for e in etapas)
     return ([] if simples else sorted(etapas, key=lambda e: e['entrega'])), avisos
+
+
+# Diligencia que o JUIZO executa a pedido do exequente (Dr. Thiago, 27/11/2026, caso Cirlena: PREVJUD deferido).
+# Somos os interessados em que o processo ande: a controller cobra a realizacao 15 dias corridos depois da publicacao.
+_DILIGENCIA = re.compile(
+    r'(proceda-se|procedam-se|defiro|realize-se|realizem-se|expeca-se|expecam-se|efetue-se|efetuem-se|oficie-se|'
+    r'determino|providencie a secretaria)[^.]{0,160}?\b(sisbajud|bacenjud|renajud|infojud|prevjud|cnib|serasajud|'
+    r'ccs|snipe|sniper|arisp|oficio)\b')
+_NOME_DIL = {'bacenjud': 'SISBAJUD', 'oficio': 'ofício', 'sniper': 'SNIPER'}
+
+
+def cobranca_diligencia(tnorm, nosso_polo, disp, hoje=None):
+    """Card da controller para cobrar a diligencia deferida, quando o nosso cliente e o exequente (polo ativo)."""
+    if nosso_polo != 'ativo':
+        return None
+    m = _DILIGENCIA.search(tnorm or '')
+    if not m:
+        return None
+    hoje = hoje or date.today()
+    try:
+        pub = _d(MP.calcular_prazo(disp, 1).get('publicacao')) or hoje
+    except Exception:
+        pub = hoje
+    quando = max(_util_ou_antes(pub + timedelta(days=15)), FER.proximo_dia_util(hoje))
+    nome = _NOME_DIL.get(m.group(2), m.group(2).upper())
+    return {'chave': 'cobranca:diligencia', 'tipo': 'Cobrar realização da pesquisa %s' % nome, 'dono': 'controller',
+            'entrega': quando.isoformat(), 'fatal': None, 'fase': '1',
+            'oque': 'Somos exequentes e a diligência foi deferida (%s). Conferir nos autos se o resultado já foi juntado. '
+                    'Se não: cobrar a vara (balcão virtual ou petição simples pedindo o cumprimento do despacho). Se já '
+                    'veio: passar ao advogado para o próximo pedido (penhora, novas pesquisas).' % nome}
 
 
 def _bateria():
@@ -291,7 +324,15 @@ def _bateria():
                        date(2026, 11, 27))
     ok4 = {'aud:agendar_reuniao', 'aud:reuniao'} <= {e['chave'] for e in et4}
     print('OK  ' if ok4 else 'FALHA', 'instrucao telepresencial tem reuniao')
-    return ok and not et2 and ok3 and ok4
+    # exequente: PREVJUD deferido -> cobranca 15 dias corridos depois da publicacao (Cirlena)
+    cir = ('despacho inicialmente, proceda-se a pesquisa prevjud, em busca de eventual recebimento de beneficios '
+           'previdenciarios. recebidos os resultados das pesquisas ora deferidas, retornem os autos conclusos. intimem-se.')
+    et5, _ = desdobrar(cir, '2026-11-26', 'TRT2', '', None, date(2026, 11, 27), 'ativo')
+    ok5 = [(e['chave'], e['entrega']) for e in et5] == [('cobranca:diligencia', '2026-12-11')]
+    print('OK  ' if ok5 else 'FALHA', 'exequente: cobranca %s' % [(e['chave'], e['entrega']) for e in et5])
+    et6, _ = desdobrar(cir, '2026-11-26', 'TRT2', '', None, date(2026, 11, 27), 'passivo')
+    print('OK  ' if not et6 else 'FALHA', 'executado nao cobra')
+    return ok and not et2 and ok3 and ok4 and ok5 and not et6
 
 
 if __name__ == '__main__':

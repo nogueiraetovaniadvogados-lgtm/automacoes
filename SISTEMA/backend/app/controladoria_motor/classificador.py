@@ -709,7 +709,7 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
                 if (_c or {}).get('tem') and _c.get('tipo') == 'audiencia' and _c.get('data'):
                     _aud_dd = {'data': _c['data'], 'hora': _c.get('hora') or '', 'modalidade': _c.get('modalidade') or '',
                                'especie': (_c.get('especie') or '').lower(), 'local': _c.get('local') or ''}
-            desdobramento, _av_dd = _DD.desdobrar(texto, disp, tribunal, orgao, _aud_dd)
+            desdobramento, _av_dd = _DD.desdobrar(texto, disp, tribunal, orgao, _aud_dd, nosso_polo=nosso_polo)
             avisos.extend(_av_dd)
             if desdobramento:
                 evidencias.append('despacho composto desdobrado em %d cards: %s' % (

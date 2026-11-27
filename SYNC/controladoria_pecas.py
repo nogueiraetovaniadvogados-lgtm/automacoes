@@ -594,11 +594,13 @@ def _garantir_tabela_etapas(c):
               'em REAL, PRIMARY KEY (intimacao_id, chave))')
 
 
-def cards_das_etapas(c, it, m, reg=None):
+def cards_das_etapas(c, it, m, reg=None, so_cobranca=False):
     """Despacho composto (Dr. Thiago, 27/11/2026, opcao B): um card por etapa do desdobramento, cada um com o seu
     dono e a sua data de entrega. O prazo principal ja e o card da publicacao e nao se repete. Idempotente por
     (intimacao, chave). Devolve a lista de cards criados."""
     etapas = m.get('desdobramento') or []
+    if so_cobranca:
+        etapas = [e for e in etapas if str(e.get('chave', '')).startswith('cobranca:')]
     if not etapas:
         return []
     _garantir_tabela_etapas(c)
@@ -856,9 +858,10 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
               (int(it['id']), card_id, acao, resp, time.time()))
     c.commit()
     extra_txt = ''
-    if acao in ('CADASTRAR', 'HUMANO') and m.get('desdobramento'):
+    if acao in ('CADASTRAR', 'HUMANO', 'CONCLUIR') and m.get('desdobramento'):
         try:
-            feitos = cards_das_etapas(c, it, m, reg)
+            # ciencia (CONCLUIR) so abre a cobranca da diligencia deferida ao exequente (27/11/2026)
+            feitos = cards_das_etapas(c, it, m, reg, so_cobranca=(acao == 'CONCLUIR'))
             if feitos:
                 extra_txt = ' + %d card(s) do despacho composto' % len(feitos)
         except Exception as e:
