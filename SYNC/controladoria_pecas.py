@@ -564,19 +564,80 @@ def _usuario(nome):
         return None
 
 
-def _equipe_do_card(processo, resp_cadastro=None, adm=None):
-    """Responsaveis do card do prazo (a equipe, 25/11/2026), nesta ordem:
-    1. advogado executor pelo segmento da Justica: Trabalho (5) -> CONTROLADORIA_ADVOGADO_TRABALHO (Thiago);
-       todos os outros -> CONTROLADORIA_ADVOGADO_PADRAO (Joao);
-    2. a controller, dona do controle do prazo fatal (CONTROLADORIA_CONTROLLER, a Evania);
-    3. quem ja consta no cadastro do processo e quem pede documento ao cliente (ninguem sai)."""
-    nome_adv = (_env('CONTROLADORIA_ADVOGADO_TRABALHO', 'Thiago Tovani') if segmento_justica(processo) == '5'
-                else _env('CONTROLADORIA_ADVOGADO_PADRAO', 'João Guilherme Alvares de Farias'))
+def _advogados(processo):
+    """Advogados pela Justica do processo (Dr. Thiago, 27/11/2026): Trabalho (5) -> Thiago;
+    Civel e Federal (todo o resto) -> Wagner e Joao. Nomes separados por ';' no .env."""
+    nomes = (_env('CONTROLADORIA_ADVOGADO_TRABALHO', 'Thiago Tovani') if segmento_justica(processo) == '5'
+             else _env('CONTROLADORIA_ADVOGADOS_CIVEL_FEDERAL', 'Wagner Nogueira;João Guilherme Alvares de Farias'))
     out = []
-    for u in (_usuario(nome_adv), _usuario(_env('CONTROLADORIA_CONTROLLER', 'Evania')), resp_cadastro, adm):
+    for n in nomes.split(';'):
+        u = _usuario(n.strip())
         if u and u not in out:
             out.append(u)
     return out
+
+
+def _equipe_do_card(processo, resp_cadastro=None, adm=None):
+    """Responsaveis do card do prazo (a equipe, 25/11/2026), nesta ordem:
+    1. advogado(s) pela Justica do processo (_advogados);
+    2. a controller, dona do controle do prazo fatal (CONTROLADORIA_CONTROLLER, a Evania);
+    3. quem ja consta no cadastro do processo e quem pede documento ao cliente (ninguem sai)."""
+    out = []
+    for u in _advogados(processo) + [_usuario(_env('CONTROLADORIA_CONTROLLER', 'Evania')), resp_cadastro, adm]:
+        if u and u not in out:
+            out.append(u)
+    return out
+
+
+def _garantir_tabela_etapas(c):
+    c.execute('CREATE TABLE IF NOT EXISTS controladoria_etapas (intimacao_id INTEGER, chave TEXT, card_id TEXT, '
+              'em REAL, PRIMARY KEY (intimacao_id, chave))')
+
+
+def cards_das_etapas(c, it, m, reg=None):
+    """Despacho composto (Dr. Thiago, 27/11/2026, opcao B): um card por etapa do desdobramento, cada um com o seu
+    dono e a sua data de entrega. O prazo principal ja e o card da publicacao e nao se repete. Idempotente por
+    (intimacao, chave). Devolve a lista de cards criados."""
+    etapas = m.get('desdobramento') or []
+    if not etapas:
+        return []
+    _garantir_tabela_etapas(c)
+    I, pid, fases = _inf()
+    processo = it.get('processo') or ''
+    alvo = _digitos(processo)
+    cliente = (m.get('cliente') or it.get('cliente') or '').title()
+    advs = _advogados(processo)
+    controller = _responsavel_contato() or _usuario(_env('CONTROLADORIA_CONTROLLER', 'Evania'))
+    f1 = fases.get('1. Publicações')
+    f2 = fases.get(FASE_DOCUMENTOS) or f1
+    base = {'Data': _dt(str(it.get('data') or '')[:10]), 'Número do Processo': alvo,
+            'Tribunal': it.get('tribunal') or '', 'Órgão': it.get('orgao') or ''}
+    if reg and reg.get('record_id'):
+        base['Processo'] = json.dumps({'record_id': reg['record_id'], 'title': reg.get('title')}, ensure_ascii=False)
+    feitos = []
+    for e in etapas:
+        if e.get('prazo') and e.get('fatal') and e['fatal'] == m.get('vencimento'):
+            continue                         # o prazo principal e o proprio card da publicacao
+        if c.execute('SELECT 1 FROM controladoria_etapas WHERE intimacao_id=? AND chave=?',
+                     (int(it['id']), e['chave'])).fetchone():
+            continue
+        donos = advs if e['dono'] == 'advogado' else [controller]
+        donos = [u for u in donos if u]
+        titulo = '%s | Proc. %s | %s' % (e['tipo'], processo, cliente)
+        dados = dict(base, **{'Título': titulo[:200], 'O que será feito?': '%s\nProc. %s' % (e['oque'], processo)})
+        if e.get('fatal'):
+            dados.update({'Tipo de publicação': 'Prazo', 'Prazo fatal': _dt(e['fatal']), 'Prazo interno': _dt(e['entrega'])})
+        extra = {'due_date': _dt(e['entrega'])}
+        if donos:
+            extra.update(assignee_ids=donos, assigned_to=donos[0])
+        novo = I.criar_card(pid, titulo[:200], I.montar_valores(pid, {k: v for k, v in dados.items() if v}),
+                            f2 if e.get('fase') == '2' else f1, **extra)
+        cid = (novo or {}).get('id')
+        c.execute('INSERT OR REPLACE INTO controladoria_etapas (intimacao_id, chave, card_id, em) VALUES (?,?,?,?)',
+                  (int(it['id']), e['chave'], cid, time.time()))
+        c.commit()
+        feitos.append(cid)
+    return feitos
 
 
 def _analise(m, acao, motivo):
@@ -602,6 +663,14 @@ def _analise(m, acao, motivo):
     aud = m.get('audiencia') or {}
     if aud.get('data'):
         linhas.append('Audiência: %s %s' % (aud['data'], aud.get('hora') or ''))
+    if m.get('desdobramento'):
+        # despacho composto (27/11/2026): cada etapa tem card proprio, com dono e entrega
+        linhas += ['', 'DESPACHO COMPOSTO - CARDS DESTA PUBLICAÇÃO']
+        for e in m['desdobramento']:
+            linhas.append('- %s: %s, entrega %s%s' % (e['tipo'], 'advogado' if e['dono'] == 'advogado' else 'controller',
+                                                     _br_data(e['entrega']),
+                                                     (' | FATAL %s' % _br_data(e['fatal'])) if e.get('fatal') else ''))
+        linhas.append('')
     if conf.get('providencia'):
         linhas.append('Providência: %s' % conf['providencia'])
     if m.get('contato_cliente') and acao != 'CONCLUIR':
@@ -685,7 +754,11 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     # solicitacao de documentos), com o administrativo junto no card; so depois a equipe o leva a Elaboracao
     contato = m.get('contato_cliente') if acao in ('CADASTRAR', 'HUMANO') else None
     adm = None
-    if contato:
+    # despacho desdobrado (27/11/2026): o pedido ao cliente tem card proprio da controller na fase 2; o card do
+    # prazo fica na fase 1 com o advogado
+    tem_tarefa = acao in ('CADASTRAR', 'HUMANO') and any(
+        str(e.get('chave', '')).startswith('tarefa:') for e in (m.get('desdobramento') or []))
+    if contato and not tem_tarefa:
         fase_alvo = fases.get(FASE_DOCUMENTOS) or fase_alvo
         adm = _responsavel_contato()
     analise = _analise(m, acao, motivo)
@@ -772,7 +845,16 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     c.execute('INSERT OR REPLACE INTO controladoria_cards (intimacao_id, card_id, acao, responsavel, em) VALUES (?,?,?,?,?)',
               (int(it['id']), card_id, acao, resp, time.time()))
     c.commit()
-    return 'card %s %s' % (card_id, como)
+    extra_txt = ''
+    if acao in ('CADASTRAR', 'HUMANO') and m.get('desdobramento'):
+        try:
+            feitos = cards_das_etapas(c, it, m, reg)
+            if feitos:
+                extra_txt = ' + %d card(s) do despacho composto' % len(feitos)
+        except Exception as e:
+            log.warning('cards do despacho composto %s: %s', processo, e)
+            extra_txt = ' (cards do despacho composto falharam: %s)' % str(e)[:100]
+    return 'card %s %s%s' % (card_id, como, extra_txt)
 
 
 # ------------------------------------------------------------------ contato com o cliente (tarefa administrativa)

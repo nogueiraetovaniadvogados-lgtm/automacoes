@@ -587,6 +587,8 @@ def _motor_sombra(con, intims):
             # sustentacao/memoriais/destaque com base legal (Dr. Thiago, 27/11/2026)
             'sessao': r.get('sessao'),
             'cabimento': r.get('cabimento'),
+            # despacho composto: um card por prazo, por tarefa com o cliente e por etapa da audiencia (27/11/2026)
+            'desdobramento': r.get('desdobramento') or [],
             # v10: a decisao lida nos autos (publicacao curta), so o resumo; o texto fica em motor_teor_autos
             'teor_autos': (TA.resumo(teor) if (TA and teor) else None),
             # calibracao de 01/10/2026: o que o auto-tratamento e a tela precisam saber

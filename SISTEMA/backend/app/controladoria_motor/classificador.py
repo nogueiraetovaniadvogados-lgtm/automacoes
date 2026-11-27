@@ -697,6 +697,26 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
                            'hora': audiencia['hora'], 'modalidade': audiencia['modalidade'],
                            'especie': audiencia['especie']})
 
+    # Desdobramento do despacho composto (Dr. Thiago, 27/11/2026): todos os prazos, a tarefa com o cliente de
+    # cada um e a cadeia da audiencia, cada coisa num card com seu dono. Sugestao: nunca derruba a classificacao.
+    desdobramento = []
+    if not sessao and not _so_cabecalho(tnorm):
+        try:
+            from . import desdobramento as _DD
+            _aud_dd = audiencia
+            if not _aud_dd and 'AUDIENCIA' in ato:
+                _c = CP.extrair(texto, orgao or '')
+                if (_c or {}).get('tem') and _c.get('tipo') == 'audiencia' and _c.get('data'):
+                    _aud_dd = {'data': _c['data'], 'hora': _c.get('hora') or '', 'modalidade': _c.get('modalidade') or '',
+                               'especie': (_c.get('especie') or '').lower(), 'local': _c.get('local') or ''}
+            desdobramento, _av_dd = _DD.desdobrar(texto, disp, tribunal, orgao, _aud_dd)
+            avisos.extend(_av_dd)
+            if desdobramento:
+                evidencias.append('despacho composto desdobrado em %d cards: %s' % (
+                    len(desdobramento), '; '.join(e['tipo'] for e in desdobramento)))
+        except Exception as e:
+            avisos.append('Desdobramento do despacho nao avaliado (%s): conferir prazos e tarefas' % str(e)[:80])
+
     # ---- titularidade ----
     # O campo do cadastro so diz que atuamos no processo: vale NOSSO em 147 dos
     # 169 registros. Ele nunca respondeu a pergunta que importa, que e de quem e
@@ -790,6 +810,7 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
         'acao_automatica_permitida': bool(acionavel and confianca >= LIMIAR_CONFIANCA and titularidade_val == 'NOSSO'),
         'prazos': prazos,
         'audiencia': audiencia,
+        'desdobramento': desdobramento,
         'sessao': sessao,
         'cabimento': cabimento,
         'evidencias': evidencias,

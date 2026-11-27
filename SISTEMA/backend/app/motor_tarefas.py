@@ -500,8 +500,10 @@ def etapas_da_audiencia(cliente, conf, comp, hoje, uf=''):
     etapas = [
         _etapa(1, 'COMUNICAR CLIENTE AUDIENCIA', 'Assistente', hoje,
                'POP 18 pela automacao: envia ao cliente, pelo WhatsApp do escritorio, %s da audiencia%s de %s%s, com o '
-               'texto do POP, e registra no Chat ao Vivo. Os quatro lembretes (7 dias uteis, 3 dias uteis, vespera e o '
-               'dia) seguem pela rotina das 7h. Cliente de parceiro nao recebe direto: vai pelo parceiro.'
+               'texto do POP, e registra no Chat ao Vivo. A cadeia da audiencia (Dr. Thiago, 27/11/2026) vai em cards '
+               'proprios na Controladoria: agendar reuniao 21 dias antes, reuniao com cliente e testemunhas 15 dias '
+               'antes, ligacao 2 dias uteis antes e WhatsApp 1 dia util antes. Cliente de parceiro nao recebe direto: '
+               'vai pelo parceiro.'
                % (partes, (' ' + sub) if sub else '', quando, (', ' + mod) if mod else ''),
                prazo_fatal=fatal, rotulo='POP 18: COMUNICAR O CLIENTE'),
         _etapa(2, TT.ACOMPANHAMENTO, 'Advogada', FER.proximo_dia_util(hoje, uf),

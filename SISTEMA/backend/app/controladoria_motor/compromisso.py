@@ -22,7 +22,7 @@ import unicodedata
 _CONVOCA = re.compile(
     r"(COMPARECER\s+[AÀ]|DESIGNAD[AO]\s+PARA|A\s+REALIZAR-SE|REALIZAR-SE\s+NO\s+DIA|"
     r"NOTIFICAC[AÃ]O\s+DE\s+AUDI[EÊ]NCIA|INTIMAC[AÃ]O\s+DE\s+AUDI[EÊ]NCIA|"
-    r"FICA\s+DESIGNAD|REDESIGNAD|"
+    r"FICA\s+DESIGNAD|REDESIGNAD|DESIGNO\s+(?:A\s+)?AUDI[EÊ]NCIA|DESIGNA-SE\s+(?:A\s+)?AUDI[EÊ]NCIA|"
     # inclusao em pauta tambem marca DATA na agenda, ainda que o cliente nao
     # compareca. Ele nao e lembrado; nos precisamos saber.
     r"INCLU[IÍ]D[AO]\s+NA\s+PAUTA|DATA\s+DA\s+SESS[AÃ]O|PAUTA\s+DE\s+JULGAMENTO|"
@@ -41,7 +41,7 @@ _LINK = re.compile(r"https?://[^\s,;)\]]+", re.I)
 
 # "situada na AV X, 123, ... - CEP: 12345-678"
 _ENDERECO = re.compile(
-    r"situad[ao]\s+n[ao]\s+(.{10,220}?)(?:\.\s|\sFaculta|\sO\s+n[aã]o|$)", re.I | re.S)
+    r"(?:situad[ao]\s+n[ao]|sit[ao]\s+[àa])\s+(.{10,220}?)(?:\.\s|\sFaculta|\sO\s+n[aã]o|$)", re.I | re.S)
 _CEP = re.compile(r"CEP[:\s]*\d{5}-?\d{3}", re.I)
 
 _ESPECIES = ["UNA", "INICIAL", "INSTRUCAO", "CONCILIACAO", "JULGAMENTO",
@@ -56,7 +56,7 @@ _ESPECIES = ["UNA", "INICIAL", "INSTRUCAO", "CONCILIACAO", "JULGAMENTO",
 _CONV_AUD = re.compile(
     r"(NOTIFICAC[AÃ]O\s+DE\s+AUDI[EÊ]NCIA|INTIMAC[AÃ]O\s+DE\s+AUDI[EÊ]NCIA|"
     r"COMPARECER\s+[AÀ]\s+AUDI[EÊ]NCIA|AUDI[EÊ]NCIA[^.]{0,60}DESIGNAD|"
-    r"AUDI[EÊ]NCIA[^.]{0,60}REALIZAR-SE)", re.I)
+    r"AUDI[EÊ]NCIA[^.]{0,60}REALIZAR-SE|DESIGNO\s+(?:A\s+)?AUDI[EÊ]NCIA|DESIGNA-SE\s+(?:A\s+)?AUDI[EÊ]NCIA)", re.I)
 
 def _norm(s):
     return unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().upper()
