@@ -583,6 +583,10 @@ def _motor_sombra(con, intims):
             'evidencias': r.get('evidencias') or [], 'conferencia': conf,
             # despacho composto (a equipe 86458, 06/10/2026): audiencia designada junto com outro prazo
             'audiencia': r.get('audiencia'),
+            # pauta de julgamento: a sessao (nao chegava ao card nem aos memoriais) e o cabimento de
+            # sustentacao/memoriais/destaque com base legal (Dr. Thiago, 27/11/2026)
+            'sessao': r.get('sessao'),
+            'cabimento': r.get('cabimento'),
             # v10: a decisao lida nos autos (publicacao curta), so o resumo; o texto fica em motor_teor_autos
             'teor_autos': (TA.resumo(teor) if (TA and teor) else None),
             # calibracao de 01/10/2026: o que o auto-tratamento e a tela precisam saber

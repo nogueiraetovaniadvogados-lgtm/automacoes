@@ -165,6 +165,9 @@ def _eh_titulo(p):
 def _tipo(s, anterior):
     if s.startswith('>'):
         return 'cit'
+    # "- item" / "• item": bullet (cronologia e listas de prova dos memoriais, skill memoriais-nogueira-tovani)
+    if re.match(r'^[-•]\s+\S', s):
+        return 'bullet'
     if anterior is None and _ENDERECAMENTO.match(s):
         return 'end'
     if _PROCESSO.match(s) and len(s) < 90:
@@ -276,10 +279,13 @@ def formatar_no_timbrado(texto, out_path, modelo=None, padrao='peca'):
         t = _tipo(s, anterior)
         if anterior == 'end':
             branco(LINHAS_ATE_PROCESSO)  # espaco do despacho, entre o enderecamento e o processo
-        elif anterior is not None and not (t == anterior and t in ('cit', 'cab', 'assin')):
+        elif anterior is not None and not (t == anterior and t in ('cit', 'cab', 'assin', 'bullet')):
             branco()
         if t == 'cit':
             par(s.lstrip('> ').strip(), esquerda=RECUO_CITACAO_CM, tam=max(TAMANHO - 2, 8), entrelinha=1.0)
+        elif t == 'bullet':
+            # recuo esquerdo de 1,9 cm, marcador pendurado em 0,635 cm (pedido da skill de memoriais)
+            par('•\t' + re.sub(r'^[-•]\s+', '', s), esquerda=1.905, recuo=-0.635, tab=1.905)
         elif t in ('end', 'cab'):
             par(s, negrito=True)
         elif t in ('proc', 'tit'):

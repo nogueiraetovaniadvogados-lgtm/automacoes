@@ -195,7 +195,9 @@ _ED_MANIFESTAR = re.compile(
 # "AGRAVO DE INSTRUMENTO" com 5 dias inventados, e a pauta do PJe-TRT caia em ciencia.
 _PAUTA_JULG = re.compile(
     r'pauta de julgamentos?|edital ?-? ?pauta|edital de pauta|incluid[oa]s? (?:na|em) pauta|'
-    r'data da pauta|numero da pauta|data da sessao')
+    r'data da pauta|numero da pauta|data da sessao|'
+    # PJe do TRF3/Turmas Recursais: "inclusao do presente processo na pauta da sessao de julgamento" (Hanair, 27/11/2026)
+    r'inclusao (?:do presente processo |do processo |do feito )?(?:na|em) pauta|na pauta da sessao')
 # ata/certidao de julgamento e acordao falam de sessao e pauta, mas ja sao o resultado
 _NAO_PAUTA = re.compile(r'extrato de ata|certidao de julgamento|resultado do julgamento|\bacordam\b|'
                         r'\bementa\b|deram provimento|negaram provimento|por unanimidade|por maioria')
@@ -524,7 +526,9 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
         ranking = ranking or [(1.0, ato, cfg, ['pauta de julgamento'])]
         # Pauta de EMBARGOS DE DECLARACAO = mera ciencia: o escritorio nao apresenta memoriais em ED, a peca ja
         # explica o pedido, e ED nao admite sustentacao oral (art. 937 CPC) (Dr. Thiago, 26/11/2026)
-        if _PAUTA_DE_ED.search(tnorm[:700]) and 'CIENCIA / MERO EXPEDIENTE' in _CATALOGO.get(ramo, {}):
+        # so o cabecalho: o regimento transcrito ("nao havera sustentacao oral ... embargos de declaracao") nao conta
+        from . import cabimento_sessao as _CS
+        if _PAUTA_DE_ED.search(_CS.cabecalho(tnorm)[:700]) and 'CIENCIA / MERO EXPEDIENTE' in _CATALOGO.get(ramo, {}):
             ato = 'CIENCIA / MERO EXPEDIENTE'
             cfg = _CATALOGO[ramo][ato]
             evidencias.append('pauta de julgamento de EMBARGOS DE DECLARACAO: mera ciencia (sem memoriais em ED)')
@@ -669,6 +673,16 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
         if fatal != sessao['data']:
             evidencias.append('fatal da pauta virtual = %s (ultimo dia util antes do limite de 48h da sessao de %s %s)'
                               % (fatal, sessao['data'], sessao['hora'] or ''))
+    # Cabimento de sustentacao/memoriais/destaque com base legal (Dr. Thiago, 27/11/2026): vai para o card
+    cabimento = None
+    if sessao:
+        try:
+            from . import cabimento_sessao as _CS
+            _fatal_s = prazos[0].get('vencimento') if (ato == 'PAUTA DE JULGAMENTO' and prazos) else None
+            cabimento = _CS.avaliar(tnorm, tribunal, orgao, sessao, _fatal_s)
+            avisos.append('Cabimento na sessao: ' + cabimento['recomendacao'])
+        except Exception as e:   # sugestao: nunca derruba a classificacao
+            avisos.append('Cabimento na sessao nao avaliado (%s): conferir sustentacao/memoriais' % str(e)[:80])
     # despacho composto: audiencia designada junto com outro prazo (a equipe, 06/10/2026)
     audiencia = None
     if 'AUDIENCIA' not in ato and 'PERICIA' not in ato and not sessao and not _so_cabecalho(tnorm):
@@ -777,6 +791,7 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
         'prazos': prazos,
         'audiencia': audiencia,
         'sessao': sessao,
+        'cabimento': cabimento,
         'evidencias': evidencias,
         'avisos': avisos,
     }
