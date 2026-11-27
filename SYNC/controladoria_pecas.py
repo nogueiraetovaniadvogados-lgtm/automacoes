@@ -633,6 +633,16 @@ def cards_das_etapas(c, it, m, reg=None):
         novo = I.criar_card(pid, titulo[:200], I.montar_valores(pid, {k: v for k, v in dados.items() if v}),
                             f2 if e.get('fase') == '2' else f1, **extra)
         cid = (novo or {}).get('id')
+        if cid and donos:
+            # o Infinitum acrescenta os responsaveis padrao do POP na criacao (27/11/2026): um PUT deixa so o dono.
+            # Entrega e "Prazo fatal" andam juntos: PUT so com a entrega copia a entrega para o fatal, por isso o
+            # card de prazo regrava fatal e interno no mesmo PUT.
+            try:
+                vals = I.montar_valores(pid, {'Tipo de publicação': 'Prazo', 'Prazo fatal': _dt(e['fatal']),
+                                              'Prazo interno': _dt(e['entrega'])}) if e.get('fatal') else None
+                I.atualizar_card(cid, vals, assignee_ids=donos, assigned_to=donos[0], due_date=_dt(e['entrega']))
+            except Exception as ex:
+                log.warning('dono do card %s: %s', cid, ex)
         c.execute('INSERT OR REPLACE INTO controladoria_etapas (intimacao_id, chave, card_id, em) VALUES (?,?,?,?)',
                   (int(it['id']), e['chave'], cid, time.time()))
         c.commit()
