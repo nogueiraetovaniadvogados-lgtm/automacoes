@@ -13,8 +13,9 @@ CAMADA 1 - DJEN oficial x SYNC
 
 CAMADA 2 - movimentos dos autos x SYNC
   O SYNC le os autos dos processos monitorados direto do tribunal. Movimento de pauta, audiencia,
-  intimacao/publicacao/portal ou decisao SEM intimacao correspondente no SYNC (mesmo processo, de 7 dias
-  antes a 10 dias depois do movimento) vira alerta - pega o que sai no DEJT, no portal, em diario local.
+  intimacao/publicacao/portal ou decisao SEM intimacao propria no SYNC vira alerta - pega o que sai no
+  DEJT, no portal, em diario local. Cada intimacao cobre uma so publicacao (casamento um-para-um, ver
+  _sem_intimacao): outra intimacao do mesmo processo dias depois nao encobre a que faltou.
   Espera 2 dias uteis depois do movimento (tempo de a publicacao chegar ao DJEN) antes de alertar.
 
 Cada achado abre UM card no quadro Controladoria, fase "1. Publicacoes", com o advogado do segmento e a
@@ -62,8 +63,12 @@ DJEN_API = 'https://comunicaapi.pje.jus.br/api/v1/comunicacao'
 VIGIA_DESDE = os.getenv('VIGIA_DESDE', '2026-11-23')
 FONTE_ATRASO_HORAS = 6          # SYNC sem ler a OAB ha mais que isso = alerta
 ESPERA_UTEIS = 2                # dias uteis entre o movimento e o alerta (a publicacao chegar ao DJEN)
-# "Publicado no DJ em 23/11" refere-se a disponibilizacao de dias antes (fim de semana no meio): 7 para tras
-COBERTURA_ANTES, COBERTURA_DEPOIS = 7, 10
+# Casamento um-para-um movimento x intimacao (ver _sem_intimacao):
+PUB_ANTES, PUB_DEPOIS = 3, 1    # intimacao do SYNC em torno da data de disponibilizacao lida no movimento
+ATO_ATE_PUB = 7                 # ato seguido de 'disponibilizado/publicado' em ate 7 dias = mesma publicacao
+COBERTURA_DEPOIS = 10           # ato sem evento de publicacao: intimacao ate 10 dias depois
+_PUB = re.compile(r'disponibiliz|publicad[oa]|publicacao|diario da justica|dj eletronico|djen|dejt')
+_PREVISTA = re.compile(r'encaminhad[oa] a publicacao|publicacao prevista|prevista para')
 
 # Movimentos que indicam comunicacao/ato que precisa chegar a controladoria
 _SINAL = re.compile(
@@ -236,6 +241,92 @@ def _sinal(mov):
     return 'fraco' if _FRACO.search(d) else 'forte'
 
 
+def _util_anterior(d):
+    d -= timedelta(days=1)
+    while not FER.eh_dia_util(d, 'SP', ''):
+        d -= timedelta(days=1)
+    return d
+
+
+def _mais_proxima(datas, usadas, ini, fim, alvo):
+    """Indice da intimacao livre com data em [ini, fim] mais proxima de alvo (empate: a de depois)."""
+    cand = [i for i, x in enumerate(datas) if i not in usadas and ini <= x <= fim]
+    return min(cand, key=lambda i: (abs((datas[i] - alvo).days), datas[i] < alvo)) if cand else None
+
+
+def _sem_intimacao(movs, datas_sync):
+    """Movimentos (d, forca, texto, grau) que nao tem intimacao propria no SYNC.
+
+    Cada intimacao do SYNC cobre UMA publicacao/ato (27/11/2026: a intimacao de 27/11 do AREsp da Carla
+    encobria os movimentos de 24-26/11, que eram de outra publicacao - a de 25/11).
+      1. 'Disponibilizado'/'Publicado' no diario viram eventos de publicacao, agrupados pela data de
+         disponibilizacao (a de 'publicado em X' e o dia util anterior a X). Cada evento consome a intimacao
+         livre mais proxima de -PUB_ANTES a +PUB_DEPOIS dias da disponibilizacao.
+      2. Ato (decisao, pauta, audiencia, intimacao pelo portal...) seguido de evento de publicacao em ate
+         ATO_ATE_PUB dias segue a sorte desse evento. Os demais atos se agrupam (ate 2 dias entre um e outro)
+         e cada grupo consome uma intimacao livre de -3 dias do primeiro a +COBERTURA_DEPOIS do ultimo.
+    """
+    datas = sorted(datas_sync)
+    usadas = set()
+    eventos, vagos, atos = {}, [], []     # eventos: disponibilizacao -> [ini, fim, movimentos]
+    for mv in movs:
+        n = _norm(mv[2])
+        if not _PUB.search(n) or _PREVISTA.search(n):
+            atos.append(mv)
+            continue
+        md = re.search(r'(\d{2})/(\d{2})/(\d{4})', n)
+        if 'disponibiliz' in n or md:
+            est = date(int(md.group(3)), int(md.group(2)), int(md.group(1))) if md else mv[0]
+            if 'disponibiliz' not in n:
+                est = _util_anterior(est)          # 'publicado em X' = disponibilizado no dia util anterior
+            ev = eventos.setdefault(est, [est - timedelta(days=PUB_ANTES), est + timedelta(days=PUB_DEPOIS), []])
+            ev[2].append(mv)
+        else:
+            vagos.append(mv)                       # 'Publicacao', 'Certidao de publicacao': sem data no texto
+    for mv in vagos:
+        # pode ser o dia da disponibilizacao (certidao do SAJ) ou o da publicacao (TJRJ): aceita os dois
+        ant = _util_anterior(mv[0])
+        junto = [e for e in eventos if ant <= e <= mv[0]]
+        if junto:
+            eventos[junto[0]][2].append(mv)
+        else:
+            ev = eventos.setdefault(mv[0], [ant - timedelta(days=PUB_ANTES), mv[0] + timedelta(days=PUB_DEPOIS), []])
+            ev[0] = min(ev[0], ant - timedelta(days=PUB_ANTES))
+            ev[2].append(mv)
+    sem = []
+    cobertos = {}
+    for est in sorted(eventos):
+        ini, fim, _ = eventos[est]
+        i = _mais_proxima(datas, usadas, ini, fim, est)
+        if i is not None:
+            usadas.add(i)
+        cobertos[est] = i is not None
+        if i is None:
+            sem += eventos[est][2]
+    soltos = []
+    for mv in sorted(atos):
+        prox = [e for e in sorted(eventos) if mv[0] <= e <= mv[0] + timedelta(days=ATO_ATE_PUB)]
+        if prox:
+            if not cobertos[prox[0]]:
+                sem.append(mv)
+        else:
+            soltos.append(mv)
+    grupos = []
+    for mv in soltos:
+        if grupos and (mv[0] - grupos[-1][-1][0]).days <= 2:
+            grupos[-1].append(mv)
+        else:
+            grupos.append([mv])
+    for g in grupos:
+        ini, fim = g[0][0], g[-1][0]
+        i = _mais_proxima(datas, usadas, ini - timedelta(days=3), fim + timedelta(days=COBERTURA_DEPOIS), ini)
+        if i is not None:
+            usadas.add(i)
+        else:
+            sem += g
+    return sem
+
+
 def camada_movimentos(desde, hoje, sync):
     achados = []
     procs = processos_com_andamento(desde.isoformat())
@@ -247,20 +338,15 @@ def camada_movimentos(desde, hoje, sync):
             log.warning('autos %s: %s', p['numero'], e)
             continue
         datas_sync = [date.fromisoformat(x) for x in (sync.get(_dig(p['numero'])) or []) if x]
-        sinais = []
+        movs = []
         for m in autos.get('autos') or []:
             dm = str(m.get('data') or '')[:10]
             if not dm or dm < desde.isoformat():
                 continue
             forca = _sinal(m)
-            if not forca:
-                continue
-            d = date.fromisoformat(dm)
-            coberto = any(d - timedelta(days=COBERTURA_ANTES) <= x <= d + timedelta(days=COBERTURA_DEPOIS)
-                          for x in datas_sync)
-            if coberto:
-                continue
-            sinais.append((d, forca, str(m.get('descricao') or '').strip(), m.get('grau') or ''))
+            if forca:
+                movs.append((date.fromisoformat(dm), forca, str(m.get('descricao') or '').strip(), m.get('grau') or ''))
+        sinais = _sem_intimacao(movs, datas_sync)
         if not sinais or not any(f == 'forte' for _, f, _, _ in sinais):
             continue
         ultimo = max(d for d, _, _, _ in sinais)
