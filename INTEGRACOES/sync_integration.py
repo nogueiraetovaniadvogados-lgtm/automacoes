@@ -53,11 +53,12 @@ def _so_digitos(txt):
     return re.sub(r'\D', '', str(txt or ''))
 
 
-def requisitar(metodo, caminho, params=None, tentativas=3):
+def requisitar(metodo, caminho, params=None, tentativas=3, data=None, files=None, timeout=TIMEOUT):
     import requests
     h = {'Authorization': 'Bearer %s' % _token(), 'Accept': 'application/json'}
     for i in range(tentativas):
-        r = requests.request(metodo, _base() + caminho, headers=h, params=params or {}, timeout=TIMEOUT)
+        r = requests.request(metodo, _base() + caminho, headers=h, params=params or {}, data=data, files=files,
+                             timeout=timeout)
         if r.status_code == 429 and i < tentativas - 1:
             time.sleep(int(r.headers.get('Retry-After') or 0) or 10 * (i + 1))
             continue
@@ -149,12 +150,95 @@ def sincronizar(numero):
     return requisitar('POST', '/processos/%s/sincronizar' % numero)
 
 
+def ressincronizar(numero):
+    """Releitura completa na fonte (processo ja monitorado: nao conta de novo no plano)."""
+    return requisitar('POST', '/processos/%s/ressincronizar' % numero)
+
+
 # ============================================================
-# CLI (leitura, salvo "sincronizar")
+# SEGREDO DE JUSTICA
+#   Os autos em segredo so abrem quando o tribunal entrega o processo pelo ACESSO DO ADVOGADO
+#   (credencial no cofre do SYNC). PJe entra pelo jus.br (A1 + 2FA pdpj, ja cadastrado);
+#   eproc (TJRJ, TJRS...) exige o 2FA do proprio eproc daquele tribunal, escopo "eproc-tjxx".
+#   Projudi, STJ e eproc nativo TRF2/TRF6 pedem tambem usuario e senha.
+# ============================================================
+
+def lacunas_credencial():
+    return requisitar('GET', '/documentos/lacunas-credencial')
+
+
+def credenciais():
+    return (requisitar('GET', '/credenciais') or {}).get('credenciais') or []
+
+
+def processos_em_segredo(tribunal=None):
+    """[{numero, tribunal, segredo_sem_acesso}] da carteira; segredo_sem_acesso None = autos abertos."""
+    out, pag = [], 1
+    while True:
+        params = {'pagina': pag, 'itens': 200}
+        if tribunal:
+            params['tribunal'] = tribunal
+        lote = (requisitar('GET', '/processos', params) or {}).get('processos') or []
+        out += [{'numero': p['numero'], 'tribunal': p.get('tribunal'), 'segredo_sem_acesso': p.get('segredo_sem_acesso')}
+                for p in lote if p.get('segredo_justica')]
+        if len(lote) < 200:
+            return out
+        pag += 1
+
+
+def cadastrar_2fa(credencial_id, escopo, seed='', qr_png=None, usuario='', senha=''):
+    """Cadastra o 2FA de um tribunal na credencial (seed base32 ou print do QR). Cifrado no cofre do SYNC."""
+    data = {'escopo': escopo, 'totp_seed': seed or '', 'login_usuario': usuario or '', 'login_senha': senha or ''}
+    files = None
+    if qr_png:
+        files = {'totp_qr': (os.path.basename(qr_png), open(qr_png, 'rb'), 'image/png')}
+    try:
+        return requisitar('POST', '/credenciais/%d/totp' % int(credencial_id), data=data, files=files, tentativas=1)
+    finally:
+        if files:
+            files['totp_qr'][1].close()
+
+
+def testar_2fa(credencial_id, escopo):
+    """Login de teste no tribunal do escopo (ate ~3 min)."""
+    return requisitar('POST', '/credenciais/%d/totp/%s/testar' % (int(credencial_id), escopo), tentativas=1, timeout=240)
+
+
+def destravar_segredo(tribunal):
+    """Manda reler os processos em segredo ainda sem acesso naquele tribunal. Devolve os numeros."""
+    feitos = []
+    for p in processos_em_segredo(tribunal):
+        if p['segredo_sem_acesso']:
+            ressincronizar(p['numero'])
+            feitos.append(p['numero'])
+    return feitos
+
+
+def _imprimir_segredos():
+    for c in credenciais():
+        print('credencial %s (%s) validade %s | 2FA: %s | saude: %s'
+              % (c['id'], c.get('nome'), c.get('validade'), ', '.join(c.get('tribunais_2fa') or []) or '-',
+                 (c.get('saude') or {}).get('status')))
+    sem = (lacunas_credencial() or {}).get('segredo_sem_acesso') or {}
+    print('\nsegredo sem acesso: %s processos' % sem.get('processos', 0))
+    for t in sem.get('tribunais') or []:
+        print('  %s (%s): %s processos -> %s, escopo %s' % (t['tribunal'], t.get('sistema'), t['processos'],
+                                                           t.get('status'), t.get('escopo')))
+    print('\nprocessos em segredo na carteira:')
+    for p in processos_em_segredo():
+        print('  %-6s %s  %s' % (p['tribunal'], p['numero'], p['segredo_sem_acesso'] or 'autos abertos'))
+
+
+# ============================================================
+# CLI (leitura, salvo "sincronizar", "ressincronizar" e "2fa")
 #   python sync_integration.py autos <CNJ>
 #   python sync_integration.py doc <documento_id>
 #   python sync_integration.py intimacoes <CNJ>
 #   python sync_integration.py sincronizar <CNJ>     (conta no plano)
+#   python sync_integration.py ressincronizar <CNJ>
+#   python sync_integration.py segredos              (diagnostico: o que falta para abrir os autos em segredo)
+#   python sync_integration.py 2fa <escopo> [qr.png] (ex.: eproc-tjrj; sem o QR, pede a seed sem mostrar)
+#       cadastra o 2FA na credencial, testa o login e manda reler os processos em segredo do tribunal
 # ============================================================
 
 if __name__ == '__main__':
@@ -165,6 +249,9 @@ if __name__ == '__main__':
         escritorio_config.carregar_env()
     if not ativo():
         sys.exit('SYNC_API_TOKEN nao definido (nem no ambiente nem em config/.env)')
+    if sys.argv[1:2] == ['segredos']:
+        _imprimir_segredos()
+        sys.exit(0)
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     cmd, arg = sys.argv[1], sys.argv[2]
@@ -188,5 +275,25 @@ if __name__ == '__main__':
             print('#', data); print(txt); print()
     elif cmd == 'sincronizar':
         print(json.dumps(sincronizar(arg), ensure_ascii=False, indent=2))
+    elif cmd == 'ressincronizar':
+        print(json.dumps(ressincronizar(arg), ensure_ascii=False, indent=2))
+    elif cmd == '2fa':
+        import getpass
+        escopo = arg.strip().lower()
+        creds = [c for c in credenciais() if not c.get('desligada_em')]
+        if len(creds) != 1:
+            sys.exit('esperava 1 credencial ativa no SYNC, achei %d' % len(creds))
+        cid = creds[0]['id']
+        qr = sys.argv[3] if len(sys.argv) > 3 else None
+        seed = '' if qr else getpass.getpass('seed 2FA (base32) de %s: ' % escopo).replace(' ', '')
+        usuario = senha = ''
+        if escopo in ('stj', 'eproc-trf2', 'eproc-trf6') or escopo.startswith('projudi'):
+            usuario = input('usuario de login: ')
+            senha = getpass.getpass('senha de login: ')
+        print(json.dumps(cadastrar_2fa(cid, escopo, seed, qr, usuario, senha), ensure_ascii=False))
+        print('testando o login (ate 3 min)...')
+        print(json.dumps(testar_2fa(cid, escopo), ensure_ascii=False))
+        tribunal = escopo.split('-', 1)[-1].upper()
+        print('releitura pedida:', destravar_segredo(tribunal) or 'nenhum processo em segredo sem acesso')
     else:
         sys.exit(__doc__)
