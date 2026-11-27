@@ -149,7 +149,9 @@ _CENTRAL = re.compile(r'^(RECLAMA[CÇ][AÃ]O TRABALHISTA|PRELIMINAR(MENTE|ES)?|(
 _TERMOS = re.compile(r'^(termos em que|nesses termos|nestes termos)', re.I)
 _ASSINATURA = re.compile(r'OAB/[A-Z]{2}\s*[\d.]+\s*$')
 _PALAVRA_CAIXA_ALTA = r"[A-ZÀ-ÖØ-Þ][A-ZÀ-ÖØ-Þ0-9&.\-/']*(?![a-zß-ÿ])"
-_NOMES = re.compile(r'\b%s(?:\s+%s)+' % (_PALAVRA_CAIXA_ALTA, _PALAVRA_CAIXA_ALTA))
+# o travessao/hifen solto entre palavras faz parte do nome ("LUXOR – LOCAÇÃO DE ROUPAS LTDA.", 27/11/2026):
+# sem isso a primeira palavra e o traco ficavam sem negrito
+_NOMES = re.compile(r'\b%s(?:(?:\s+[–—-])?\s+%s)+' % (_PALAVRA_CAIXA_ALTA, _PALAVRA_CAIXA_ALTA))
 _DATA_LOCAL = re.compile(r'^[A-ZÀ-Ú][\wÀ-ú ]+, (\d{1,2} de [a-zç]+ de \d{4}|data do protocolo[\wÀ-ú ]*)\.?$')
 
 
@@ -352,6 +354,8 @@ NOME QUALQUER – OAB/SP 000.000"""
     negritos = [r.text for r in ps[2].runs if r.bold]
     assert negritos == ['FULANO DE TAL', 'EMPRESA X LTDA.'], negritos       # partes em negrito
     assert not any(r.bold for r in ps[6].runs)                                # corpo sem negrito
+    for nome in ('LUXOR – LOCAÇÃO DE ROUPAS LTDA.', 'LUXOR - LOCAÇÃO DE ROUPAS LTDA.'):  # traco no nome
+        assert [m.group(0) for m in _NOMES.finditer('%s, já qualificada, vem' % nome)] == [nome], nome
     assert 'São Paulo, data do protocolo eletrônico.' in txt
     assert 'OAB/SP 000.000' not in ' '.join(txt)
     assert txt[-1] == 'OAB/SP 299.424\tOAB/SP 258.002'
