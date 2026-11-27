@@ -25,9 +25,14 @@ ESC_CONFIG_ENV=/opt/escritorio/config/.env
 # transcricao das ligacoes feitas pela plataforma
 * * * * *  cd $R && flock -n /tmp/esc-ligacoes.lock $PY transcrever_ligacoes.py >> /var/log/escritorio/ligacoes.log 2>&1
 # motor de fluxos do CRM (chama a API local com o CRON_TOKEN do config/.env)
-0 13,21 * * *  set -a && . $ESC_CONFIG_ENV && set +a && curl -s -X POST http://127.0.0.1:8000/api/atendimento/fluxos/processar -H "Content-Type: application/json" -d "{\"token\":\"$CRON_TOKEN\"}" >> /var/log/escritorio/fluxos.log 2>&1
+# DESLIGADO em 24/11/2026: o WhatsApp do escritorio (11 2712-9054) passou a ser atendido pelo
+# Infinitum. A VPS nao envia mais pelo numero oficial (D-API); fluxos de mensagem vao para as
+# automacoes do proprio Infinitum.
+#0 13,21 * * *  set -a && . $ESC_CONFIG_ENV && set +a && curl -s -X POST http://127.0.0.1:8000/api/atendimento/fluxos/processar -H "Content-Type: application/json" -d "{\"token\":\"$CRON_TOKEN\"}" >> /var/log/escritorio/fluxos.log 2>&1
 
 # ---------- ATENDIMENTO / COMERCIAL (ligar com o WhatsApp conectado) ----------
+# ATENCAO (24/11/2026): o numero oficial agora e do Infinitum. NAO ligar nada desta secao que
+# envie pelo numero oficial (wa_dapi / D-API); refazer como automacao no Infinitum.
 #*/2 * * * *  cd $R && flock -n /tmp/esc-lead-quente.lock $PY SYNC/lead_quente_tarefa.py --enviar >> /var/log/escritorio/lead-quente.log 2>&1
 #*/5 8-21 * * *  cd $R && flock -n /tmp/esc-alarme.lock $PY SYNC/alarme_qualificado.py --enviar >> /var/log/escritorio/alarme.log 2>&1
 #0 10,13,16,19 * * *  cd $R && flock -n /tmp/esc-quentes.lock $PY SYNC/fluxo_quentes_esc.py --enviar >> /var/log/escritorio/quentes.log 2>&1
