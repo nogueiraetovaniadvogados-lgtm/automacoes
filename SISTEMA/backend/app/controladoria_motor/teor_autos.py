@@ -73,6 +73,71 @@ def escolher_documento(itens, disponibilizacao):
     return cands[-1][2]
 
 
+# Despacho que so remete a outra decisao (Dr. Thiago, 27/11/2026, caso Flavio 4009931-76.2025.8.26.0003: "Prossiga a
+# serventia na forma da decisao constante no evento 190"). O que importa e a decisao citada, nao o despacho curto.
+# A numeracao de eventos do eproc nao bate com a lista do SYNC; por isso: ID do PJe -> procura o ID no texto das
+# decisoes; evento/retro/anterior -> a ultima decisao anterior que nao seja ela mesma uma remissao.
+_REMISSAO = re.compile(
+    r'(NA FORMA|NOS TERMOS|CONFORME|CUMPRA-SE|PROSSIGA[^.]{0,40}|OBSERVE-SE|EM CUMPRIMENTO)[^.]{0,80}?'
+    r'(DECISAO|DESPACHO|SENTENCA|ACORDAO|DETERMINACAO)[^.]{0,60}?'
+    r'(ID\s*([0-9A-Z]{7})\b|EVENTO\s*(\d+)|RETRO|ANTERIOR|SUPRA|DE FLS?\.?\s*\d+)')
+REMISSIVA_MAX = 1500        # caracteres do corpo: remissao num despacho longo nao e "so remissao"
+
+
+def remissao(texto):
+    """{'id': ..., 'evento': ...} quando o despacho remete a outra decisao; None se nao remete."""
+    m = _REMISSAO.search(_norm(texto))
+    if not m:
+        return None
+    return {'id': (m.group(4) or '').lower() or None, 'evento': m.group(5), 'trecho': m.group(0)[:160]}
+
+
+def _decisoes(itens):
+    out = []
+    for d in itens or []:
+        if isinstance(d, dict) and d.get('tipo') == 'documento' and d.get('tem_markdown') and \
+                _DECISAO.search(_norm((d.get('tipo_documento') or '') + ' ' + (d.get('nome') or ''))):
+            q = _data(d.get('data'))
+            if q:
+                out.append((q, d))
+    out.sort(key=lambda x: x[0], reverse=True)
+    return [d for _, d in out]
+
+
+def _remissiva(it):
+    """A publicacao e um despacho curto que so remete a outra decisao."""
+    texto = str(it.get('texto') or '')
+    corpo = re.split(r'DESPACHO|DECISAO', _norm(texto), maxsplit=1)
+    corpo = corpo[-1] if len(corpo) > 1 else _norm(texto)
+    return remissao(texto) if len(corpo) < REMISSIVA_MAX else None
+
+
+def decisao_referida(itens, ate, ref, get_text, max_baixar=6):
+    """A decisao a que o despacho remete: (doc, texto) ou (None, ''). `ate`: data limite (a disponibilizacao).
+    Ato ordinatorio e da serventia, nao e a "decisao" citada; despacho que tambem so remete e pulado."""
+    ate = _data(ate) or dt.date.max
+    antes = [d for d in _decisoes(itens) if (_data(d.get('data')) or dt.date.max) <= ate
+             and 'ATO ORDINAT' not in _norm((d.get('tipo_documento') or '') + ' ' + (d.get('nome') or ''))]
+    baixados = []
+    for d in antes[:max_baixar]:
+        try:
+            r = get_text('/documentos/%s/markdown' % d.get('id'))
+        except Exception:
+            continue
+        t = _limpar((r or {}).get('markdown') if isinstance(r, dict) else r)
+        if len(t) < 80:
+            continue
+        baixados.append((d, t))
+        if ref.get('id') and ref['id'] in t.lower():
+            return d, t
+    if ref.get('id'):
+        pass                              # ID nao achado no texto: cai na ultima decisao que nao e remissao
+    for d, t in baixados:
+        if not remissao(t):
+            return d, t
+    return None, ''
+
+
 def _limpar(md):
     t = str(md or '')
     t = re.sub(r'\A\s*---\n.*?\n---[ \t]*\n?', '', t, count=1, flags=re.S)   # cabecalho YAML do SYNC
@@ -92,7 +157,8 @@ def ler(con, it, get_all=None, get_text=None, so_cabecalho=None, forcar=False):
     Guarda o resultado (ate o 'nada achado') para nao voltar ao SYNC a cada ciclo."""
     garantir(con)
     iid = int(it.get('id') or 0)
-    if not iid or (not forcar and not publicacao_curta(it, so_cabecalho)):
+    remete = _remissiva(it)
+    if not iid or (not forcar and not remete and not publicacao_curta(it, so_cabecalho)):
         return None
     row = con.execute('SELECT documento_id, nome, tipo_documento, data, texto, motivo FROM motor_teor_autos WHERE intimacao_id=?',
                       (iid,)).fetchone()
@@ -117,6 +183,15 @@ def ler(con, it, get_all=None, get_text=None, so_cabecalho=None, forcar=False):
             texto = _limpar((r or {}).get('markdown') if isinstance(r, dict) else r)[:TETO_TEXTO]
             if len(texto) < 80:
                 motivo, texto = 'documento %s sem texto util' % doc.get('id'), ''
+            # remissao: o despacho so manda cumprir outra decisao -> le a decisao citada junto (27/11/2026)
+            ref = remete or (remissao(texto) if texto and len(texto) < REMISSIVA_MAX + 1500 else None)
+            if ref:
+                dref, tref = decisao_referida((a or {}).get('autos') or [], it.get('data'), ref, get_text)
+                if tref:
+                    texto = (texto + '\n\n[DECISAO REFERIDA (%s): %s de %s]\n' % (
+                        ref.get('trecho') or 'remissao', dref.get('tipo_documento') or dref.get('nome'),
+                        str(dref.get('data') or '')[:10]) + tref)[:TETO_TEXTO]
+                    motivo = 'remissao seguida ate o documento %s' % dref.get('id')
     except Exception as e:
         # falha passageira do SYNC: nao grava, para tentar de novo no proximo ciclo
         return None

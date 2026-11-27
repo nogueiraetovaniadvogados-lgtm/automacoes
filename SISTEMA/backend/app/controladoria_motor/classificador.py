@@ -342,6 +342,23 @@ _SO_DO_PASSIVO = {'CONTESTACAO', 'PAGAMENTO VOLUNTARIO (CUMPRIMENTO)',
                   'PAGAMENTO EM EXECUCAO'}
 
 
+_REMISSAO_SERVENTIA = re.compile(
+    r'(prossiga|cumpra|proceda|observe)[- ]?(se)?(a|o)? ?(serventia|cartorio|secretaria|ofici|upj|escrivania)?[^.]{0,40}?'
+    r'(na forma|nos termos|conforme|o determinado)[^.]{0,60}?(decisao|despacho|determinacao)[^.]{0,60}?'
+    r'(evento\s*\d+|id\s*[0-9a-z]{7}|retro|anterior|supra|de fls?\.?\s*\d+)')
+
+
+def _bate(gn: str, t: str) -> bool:
+    """Gatilho no texto comecando em inicio de palavra: "cite-se" nao bate dentro de "solicite-se"
+    (Flavio, 4009931-76.2025.8.26.0003, 27/11/2026: Renajud/Infojud virou CONTESTACAO)."""
+    i = t.find(gn)
+    while i >= 0:
+        if i == 0 or not t[i - 1].isalnum():
+            return True
+        i = t.find(gn, i + 1)
+    return False
+
+
 def _pontua_atos(texto: str, ramo: str, nosso_polo: str | None = None):
     """Para cada ato do ramo, soma 1 + len(gatilho)/40 por gatilho batido.
     Gatilho longo (mais especifico) pesa mais. Retorna lista ordenada."""
@@ -352,7 +369,7 @@ def _pontua_atos(texto: str, ramo: str, nosso_polo: str | None = None):
         hits = []
         for g in cfg.get('gatilhos', []):
             gn = _norm(g)
-            if gn and gn in t:
+            if gn and _bate(gn, t):
                 score += 1 + len(gn) / 40.0
                 hits.append(g)
         if cfg.get('trilha') == 'CIENCIA':
@@ -562,6 +579,28 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
                               "('%s'), a audiencia vira compromisso paralelo" % (dias_despacho, outro[1]))
             _, ato, cfg, hits = outro
             confianca = max(confianca, 0.75)
+
+    # Remissao a serventia (27/11/2026, Flavio): "prossiga a serventia na forma da decisao do evento 190". Quem age e o
+    # cartorio; a publicacao e ciencia. A decisao citada (lida nos autos pelo teor_autos) entra como contexto, e
+    # constricao contra o nosso cliente vira aviso para comunicar o cliente.
+    _pub = _norm(texto.split('[TEOR NOS AUTOS')[0])
+    if _REMISSAO_SERVENTIA.search(_corpo(_pub)) and len(_corpo(_pub)) < 1500:
+        _ref = texto.split('[DECISAO REFERIDA', 1)
+        if len(_ref) > 1:
+            _cab = _ref[1].split(']', 1)[0]
+            _vist = re.search(r'Vistos\.?\s*(.{0,400})', _ref[1], re.S)
+            avisos.append('Despacho so remete a decisao anterior (%s): %s' % (
+                _cab.strip(' ():')[-60:], re.sub(r'\s+', ' ', (_vist.group(1) if _vist else _ref[1][:400])).strip()))
+            if re.search(r'renajud|sisbajud|bacenjud|penhor|bloquei|infojud|cnib|arrest', _norm(_ref[1])) \
+                    and nosso_polo == 'passivo':
+                avisos.append('Constricao (bloqueio/convenios) determinada CONTRA o nosso cliente: avisar o cliente')
+        else:
+            avisos.append('Despacho so remete a outra decisao e ela nao foi lida nos autos: abrir a decisao citada')
+        evidencias.append("remissao a serventia ('%s'): ciencia; quem cumpre e o cartorio" % _REMISSAO_SERVENTIA.search(
+            _corpo(_pub)).group(0)[:80])
+        ato = 'CIENCIA / MERO EXPEDIENTE'
+        cfg = _CATALOGO[ramo][ato]
+        confianca = max(confianca, 0.8)
 
     # Sigilo: nao ha o que classificar; a providencia e abrir os autos.
     sigiloso = bool(_SIGILOSO.search(tnorm)) and len(_corpo(tnorm)) < 220
@@ -908,7 +947,16 @@ if __name__ == '__main__':   # bateria rapida: python -m app.controladoria_motor
             ('extrato de ata nao e pauta', {'tribunal': 'TJSP', 'orgao': '5a Camara Direito Privado', 'texto':
              'EXTRATO DE ATA DA SESSAO VIRTUAL de 28/11/2026 a 05/12/2026 Agravo de Instrumento. Negaram provimento '
              'ao recurso. V.U. pauta de julgamento'},
-             '!PAUTA DE JULGAMENTO', 1)):
+             '!PAUTA DE JULGAMENTO', 1),
+            # 27/11/2026 (Flavio): remissao a serventia e ciencia; "solicite-se" nao e "cite-se"
+            ('remissao a serventia', {'tribunal': 'TJSP', 'orgao': '6a Vara Civel', 'texto':
+             'EXECUCAO DE TITULO EXTRAJUDICIAL DESPACHO/DECISAO Vistos. Prossiga a serventia na forma da decisao '
+             'constante no evento 190, DESPADEC1. Int.'},
+             'CIENCIA / MERO EXPEDIENTE', 1),
+            ('solicite-se nao e cite-se', {'tribunal': 'TJSP', 'orgao': '6a Vara Civel', 'texto':
+             'Vistos. Empregue-se o Renajud e solicite-se a vinda da ultima declaracao de imposto de renda da parte '
+             'executada, atraves do sistema Infojud. Apos, de-se ciencia a parte exequente. Int.'},
+             '!CONTESTACAO', 1)):
         r = classificar(dict(it, processo='x', data='2026-11-16T03:00:00+00:00'))
         if esperado and esperado.startswith('!'):   # so prova que NAO virou este ato
             bom = r.get('ato') != esperado[1:]
