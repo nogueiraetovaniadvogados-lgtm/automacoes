@@ -581,6 +581,57 @@
    "titularidade_padrao": "NOSSO",
    "observacao": "Pauta de julgamento: nao abre prazo de peca. Definir a estrategia (sustentacao oral e/ou memoriais) antes da sessao.",
    "gatilhos": []
+  },
+  "RESTRICAO RENAJUD": {
+   "trilha": "CIENCIA",
+   "dias": null,
+   "contagem": "uteis",
+   "fonte_prazo": "despacho",
+   "fatal": false,
+   "base_legal": "art. 7o-A Lei 9.503/97; arts. 833, V, 845 e 870 CPC",
+   "gatilhos": [
+    "renajud",
+    "restricao de transferencia",
+    "restricao de circulacao",
+    "restricao de licenciamento",
+    "bloqueio de transferencia de veiculo",
+    "restricao judicial sobre veiculo"
+   ],
+   "observacao": "Restricao sobre VEICULO (transferencia, licenciamento ou circulacao). Nao e penhora nem bloqueio de dinheiro e nao abre prazo. Como executado: avisar o cliente (pode usar, nao pode vender), conferir se o veiculo e instrumento de trabalho (impenhoravel, art. 833, V, CPC) e se e alienado/financiado. Como exequente: pedir penhora, avaliacao e remocao do veiculo e indicar onde esta."
+  },
+  "PESQUISA INFOJUD": {
+   "trilha": "CIENCIA",
+   "dias": null,
+   "contagem": "uteis",
+   "fonte_prazo": "despacho",
+   "fatal": false,
+   "base_legal": "art. 772, III, CPC; art. 198 CTN (sigilo fiscal)",
+   "gatilhos": [
+    "infojud",
+    "pesquisa infojud",
+    "via infojud",
+    "sistema infojud"
+   ],
+   "observacao": "Pesquisa de DECLARACAO DE IMPOSTO DE RENDA pela Receita (vem sigilosa nos autos). Nao bloqueia nada e nao abre prazo. Como executado: avisar o cliente. Como exequente: ler a declaracao e indicar bens a penhora (imoveis, veiculos, participacoes, aplicacoes)."
+  },
+  "BLOQUEIO SISBAJUD": {
+   "trilha": "MEIO",
+   "dias": null,
+   "contagem": "uteis",
+   "fonte_prazo": "despacho",
+   "fatal": false,
+   "base_legal": "art. 854 CPC (art. 769 CLT)",
+   "gatilhos": [
+    "sisbajud",
+    "bloqueio realizado",
+    "bloqueio de valores",
+    "teimosinha",
+    "penhora on-line",
+    "penhora online",
+    "ciencia do bloqueio"
+   ],
+   "observacao": "Bloqueio de DINHEIRO (contas/aplicacoes). Como exequente: aguardar o prazo de impugnacao do executado (5 dias) e requerer a transferencia. Como executado: impugnar em 5 dias (art. 854, 3o, CPC): impenhorabilidade ou excesso.",
+   "titularidade_polo": "passivo"
   }
  },
  "civel": {
@@ -811,12 +862,11 @@
     "bloqueio realizado",
     "bloqueio de valores",
     "teimosinha",
-    "renajud",
     "penhora on-line",
     "penhora online",
     "ciencia do bloqueio"
    ],
-   "observacao": "Como exequente: aguardar o prazo de impugnacao do executado (5 dias) e requerer a transferencia. Como executado: impugnar em 5 dias (art. 854, 3o).",
+   "observacao": "Bloqueio de DINHEIRO (contas/aplicacoes). Como exequente: aguardar o prazo de impugnacao do executado (5 dias) e requerer a transferencia. Como executado: impugnar em 5 dias (art. 854, 3o, CPC): impenhorabilidade ou excesso.",
    "titularidade_polo": "passivo"
   },
   "EMBARGOS A EXECUCAO": {
@@ -971,6 +1021,38 @@
    "titularidade_padrao": "NOSSO",
    "observacao": "Pauta de julgamento: nao abre prazo de peca. Definir a estrategia (sustentacao oral e/ou memoriais) antes da sessao.",
    "gatilhos": []
+  },
+  "RESTRICAO RENAJUD": {
+   "trilha": "CIENCIA",
+   "dias": null,
+   "contagem": "uteis",
+   "fonte_prazo": "despacho",
+   "fatal": false,
+   "base_legal": "art. 7o-A Lei 9.503/97; arts. 833, V, 845 e 870 CPC",
+   "gatilhos": [
+    "renajud",
+    "restricao de transferencia",
+    "restricao de circulacao",
+    "restricao de licenciamento",
+    "bloqueio de transferencia de veiculo",
+    "restricao judicial sobre veiculo"
+   ],
+   "observacao": "Restricao sobre VEICULO (transferencia, licenciamento ou circulacao). Nao e penhora nem bloqueio de dinheiro e nao abre prazo. Como executado: avisar o cliente (pode usar, nao pode vender), conferir se o veiculo e instrumento de trabalho (impenhoravel, art. 833, V, CPC) e se e alienado/financiado. Como exequente: pedir penhora, avaliacao e remocao do veiculo e indicar onde esta."
+  },
+  "PESQUISA INFOJUD": {
+   "trilha": "CIENCIA",
+   "dias": null,
+   "contagem": "uteis",
+   "fonte_prazo": "despacho",
+   "fatal": false,
+   "base_legal": "art. 772, III, CPC; art. 198 CTN (sigilo fiscal)",
+   "gatilhos": [
+    "infojud",
+    "pesquisa infojud",
+    "via infojud",
+    "sistema infojud"
+   ],
+   "observacao": "Pesquisa de DECLARACAO DE IMPOSTO DE RENDA pela Receita (vem sigilosa nos autos). Nao bloqueia nada e nao abre prazo. Como executado: avisar o cliente. Como exequente: ler a declaracao e indicar bens a penhora (imoveis, veiculos, participacoes, aplicacoes)."
   }
  },
  "abre_junto": {

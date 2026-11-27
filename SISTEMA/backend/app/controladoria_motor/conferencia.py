@@ -137,6 +137,16 @@ _TABELA = {
         'Como exequente: aguardar o prazo de impugnacao do executado e requerer a '
         'transferencia ou o levantamento. Como executado: impugnar em 5 dias.',
         'PETICAO DE MEIO', 'Dra. Advogada acompanha', 1),
+    # Renajud e Infojud nao sao Sisbajud (Dr. Thiago, 27/11/2026: "cada um significa uma coisa diferente")
+    'RESTRICAO RENAJUD': (
+        'Restricao sobre veiculo (transferencia/licenciamento/circulacao), sem prazo. Como executado: avisar o '
+        'cliente e conferir se o veiculo e instrumento de trabalho (art. 833, V, CPC) ou alienado. Como exequente: '
+        'pedir penhora, avaliacao e remocao e indicar onde o veiculo esta.',
+        'ACOMPANHAMENTO', 'Controller avisa o cliente; advogado decide', 2),
+    'PESQUISA INFOJUD': (
+        'Declaracao de imposto de renda obtida pela Receita (sigilosa nos autos), sem prazo. Como executado: '
+        'avisar o cliente. Como exequente: ler a declaracao e indicar bens a penhora.',
+        'ACOMPANHAMENTO', 'Advogado le a declaracao', 2),
     'CUSTAS E DESPESAS': (
         'Emitir guia e comprovar dentro do prazo do despacho. Sem recolhimento o '
         'ato nao sai (ou o feito e extinto, no caso de taxa judiciaria).',

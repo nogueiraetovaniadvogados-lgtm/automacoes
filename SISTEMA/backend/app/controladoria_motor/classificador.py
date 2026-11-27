@@ -555,7 +555,8 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
     # Constricao determinada a favor do nosso cliente exequente (Ana Paula 1000489-50, 24/11/2026):
     # "determino a realizacao dos convenios de praxe" (SISBAJUD/RENAJUD...) sem prazo para nos e ciencia;
     # quem age e o juizo. Contra o nosso cliente executado, nao: fica para a equipe avisar o cliente.
-    if not sessao and ato in ('MANIFESTACAO GENERICA', 'CIENCIA / MERO EXPEDIENTE') and _CONSTRICAO.search(_corpo(tnorm)) \
+    if not sessao and ato in ('MANIFESTACAO GENERICA', 'CIENCIA / MERO EXPEDIENTE', 'RESTRICAO RENAJUD', 'PESQUISA INFOJUD') \
+            and _CONSTRICAO.search(_corpo(tnorm)) \
             and _dias_do_texto(texto) is None and not _ORDEM_AO_EXEQUENTE.search(_corpo(tnorm)):
         if nosso_polo == 'ativo' and 'CIENCIA / MERO EXPEDIENTE' in _CATALOGO.get(ramo, {}):
             evidencias.append("constricao determinada pelo juizo (convenios/SISBAJUD/RENAJUD) e nosso cliente e o "
@@ -565,6 +566,8 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
             confianca = max(confianca, 0.8)
         elif nosso_polo == 'passivo':
             avisos.append('Constricao (bloqueio/convenios) determinada CONTRA o nosso cliente: avisar o cliente')
+    if ato in ('RESTRICAO RENAJUD', 'PESQUISA INFOJUD') and cfg.get('observacao'):
+        avisos.append(cfg['observacao'])
 
     dias_despacho = None if sessao else _dias_do_texto(texto)
 
@@ -956,7 +959,19 @@ if __name__ == '__main__':   # bateria rapida: python -m app.controladoria_motor
             ('solicite-se nao e cite-se', {'tribunal': 'TJSP', 'orgao': '6a Vara Civel', 'texto':
              'Vistos. Empregue-se o Renajud e solicite-se a vinda da ultima declaracao de imposto de renda da parte '
              'executada, atraves do sistema Infojud. Apos, de-se ciencia a parte exequente. Int.'},
-             '!CONTESTACAO', 1)):
+             '!CONTESTACAO', 1),
+            # Sisbajud, Renajud e Infojud sao coisas diferentes (Dr. Thiago, 27/11/2026)
+            ('renajud nao e sisbajud', {'tribunal': 'TJSP', 'orgao': '6a Vara Civel', 'texto':
+             'Vistos. Ciencia as partes da restricao de transferencia incluida via RENAJUD sobre o veiculo da parte '
+             'executada. Int.'},
+             'RESTRICAO RENAJUD', 1),
+            ('infojud', {'tribunal': 'TJSP', 'orgao': '6a Vara Civel', 'texto':
+             'Vistos. Ciencia da pesquisa de bens realizada por meio do sistema INFOJUD; a declaracao sera '
+             'disponibilizada como documento sigiloso. Int.'},
+             'PESQUISA INFOJUD', 1),
+            ('sisbajud continua sisbajud', {'tribunal': 'TJSP', 'orgao': '6a Vara Civel', 'texto':
+             'Vistos. Realizado bloqueio de valores via SISBAJUD. Intime-se o executado do bloqueio realizado. Int.'},
+             'BLOQUEIO SISBAJUD', 1)):
         r = classificar(dict(it, processo='x', data='2026-11-16T03:00:00+00:00'))
         if esperado and esperado.startswith('!'):   # so prova que NAO virou este ato
             bom = r.get('ato') != esperado[1:]
