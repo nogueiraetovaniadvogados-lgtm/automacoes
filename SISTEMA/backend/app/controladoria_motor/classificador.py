@@ -802,6 +802,22 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
         except Exception as e:
             avisos.append('Desdobramento do despacho nao avaliado (%s): conferir prazos e tarefas' % str(e)[:80])
 
+    # Card da PECA para a contestacao aberta junto com a audiencia (Dr. Thiago, 30/11/2026): a notificacao vira card
+    # de audiencia, e a defesa ganha card proprio do advogado, com fatal na vespera util e entrega no interno.
+    _pc = next((p for p in prazos if p.get('ato') == 'CONTESTACAO' and p.get('paralelo')), None)
+    if _pc and not any(str(e.get('chave', '')).startswith('prazo:contestacao') for e in desdobramento):
+        _br = lambda s: '%s/%s/%s' % (s[8:10], s[5:7], s[:4])
+        desdobramento = sorted(desdobramento + [{
+            'chave': 'prazo:contestacao', 'tipo': 'CONTESTAÇÃO', 'dono': 'advogado', 'prazo': True, 'fase': '1',
+            'entrega': _pc.get('prazo_fatal_interno') or _pc['vencimento'], 'fatal': _pc['vencimento'],
+            'oque': ('Elaborar a contestação e os documentos da defesa (%s). PRAZO FATAL %s: véspera útil da audiência '
+                     'de %s%s; no dia da audiência não sobra tempo. Conferir antes se a defesa já foi protocolada '
+                     '(redesignação não reabre prazo).' % (
+                         _pc.get('base_legal') or 'art. 847 CLT', _br(_pc['vencimento']), _br(_pc['audiencia_data']),
+                         (' às ' + _pc['hora']) if _pc.get('hora') else ''))}], key=lambda e: e['entrega'])
+        evidencias.append('card da peca: CONTESTACAO (advogado), entrega %s, fatal %s'
+                          % (_pc.get('prazo_fatal_interno'), _pc['vencimento']))
+
     # ---- titularidade ----
     # O campo do cadastro so diz que atuamos no processo: vale NOSSO em 147 dos
     # 169 registros. Ele nunca respondeu a pergunta que importa, que e de quem e
@@ -1038,8 +1054,12 @@ if __name__ == '__main__':   # bateria rapida: python -m app.controladoria_motor
         r = classificar({'processo': 'x', 'tribunal': 'TRT15', 'orgao': '5a Vara do Trabalho de Jundiai', 'texto': txt,
                          'data': '2026-11-10T03:00:00+00:00'}, {'nosso_polo': pol})
         got = next((p.get('vencimento') for p in r.get('prazos') or [] if p.get('ato') == 'CONTESTACAO'), None)
-        bom = got == esperado
+        card = next((e for e in r.get('desdobramento') or [] if e['chave'] == 'prazo:contestacao'), None)
+        # notificacao de audiencia (ato AUDIENCIA DESIGNADA) abre o card da peca; o ato CONTESTACAO ja e o card dela
+        bom = got == esperado and (bool(card) == (esperado is not None and r['ato'] == 'AUDIENCIA DESIGNADA')) \
+            and (not card or card['fatal'] == esperado)
         ok += bom
         casos.append((nome, '', esperado))
-        print('%s  %-28s -> fatal %s (esperado %s)' % ('OK  ' if bom else 'FALHA', nome, got, esperado))
+        print('%s  %-28s -> fatal %s, card da peca %s (esperado %s)' % (
+            'OK  ' if bom else 'FALHA', nome, got, card and card['entrega'], esperado))
     print('\n%d/%d' % (ok, len(casos)))
