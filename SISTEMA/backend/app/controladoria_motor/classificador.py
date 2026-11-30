@@ -739,6 +739,49 @@ def classificar(intimacao: dict, titularidade: dict | None = None) -> dict:
                            'hora': audiencia['hora'], 'modalidade': audiencia['modalidade'],
                            'especie': audiencia['especie']})
 
+    # Contestacao com defesa ate a audiencia (Dr. Thiago, 27/11/2026, 0011350-53.2026.5.15.0188): o fatal e a VESPERA
+    # util da audiencia, nunca o dia dela. Audiencia as 8h45 com fatal no proprio dia some da agenda da vespera e
+    # amanhece vencendo. A hora da audiencia vai no prazo; interno = 2 uteis antes do fatal, como os demais.
+    # A notificacao trabalhista da reclamada costuma cair como AUDIENCIA DESIGNADA; se e inicial/una, fala em defesa e
+    # nos somos o reclamado, a contestacao entra como prazo paralelo com a mesma regra.
+    _cont_principal = fonte == 'audiencia' and ato == 'CONTESTACAO'
+    _cont_paralela = (ato == 'AUDIENCIA DESIGNADA' and ramo == 'trabalhista' and nosso_polo == 'passivo'
+                      and bool(re.search(r'\b(defesa|contestacao|contestar)\b', _corpo(tnorm))))
+    if (_cont_principal or _cont_paralela) and not sessao:
+        _aud_c = audiencia
+        if not _aud_c:
+            try:
+                _c = CP.extrair(texto, orgao or '')
+            except Exception:
+                _c = None
+            if (_c or {}).get('tem') and _c.get('tipo') == 'audiencia' and _c.get('data') \
+                    and not (disp and str(_c['data']) < str(disp)[:10]):
+                _aud_c = {'data': _c['data'], 'hora': _c.get('hora') or '',
+                          'especie': (_c.get('especie') or '').lower()}
+        if _cont_paralela and _aud_c and _norm(_aud_c.get('especie') or '').startswith('instruc'):
+            _aud_c = None                # instrucao: a defesa ja foi apresentada na inicial
+            _cont_paralela = False
+        if _aud_c:
+            from . import feriados as FER
+            _vesp = FER.uteis_antes_cru(_aud_c['data'], 1)
+            _int = FER.prazo_interno(_vesp, 2)
+            _cfg_c = _CATALOGO.get(ramo, {}).get('CONTESTACAO', {})
+            prazos.insert(0, {'ato': 'CONTESTACAO', 'fonte_prazo': 'audiencia', 'fatal': True,
+                              'base_legal': _cfg_c.get('base_legal', base_legal),
+                              'paralelo': _cont_paralela, 'dias': None, 'contagem': None,
+                              'disponibilizacao': str(disp or '')[:10], 'vencimento': _vesp.isoformat(),
+                              'prazo_fatal_interno': _int.isoformat() if _int else None,
+                              'audiencia_data': _aud_c['data'], 'hora': _aud_c.get('hora') or ''})
+            evidencias.append('fatal da contestacao = %s (vespera util da audiencia de %s%s)' % (
+                _vesp.isoformat(), _aud_c['data'], (' ' + _aud_c['hora']) if _aud_c.get('hora') else ''))
+            if _cont_paralela:
+                avisos.append('Contestacao aberta junto com a audiencia: conferir se a defesa ja foi protocolada '
+                              '(redesignacao nao reabre prazo)')
+            else:
+                avisos[:] = [a for a in avisos if not a.startswith('Prazo vinculado a audiencia')]
+        elif _cont_principal:
+            avisos.append('Contestacao sem data de audiencia lida: fatal = dia util ANTERIOR a audiencia, nunca o dia dela')
+
     # Desdobramento do despacho composto (Dr. Thiago, 27/11/2026): todos os prazos, a tarefa com o cliente de
     # cada um e a cadeia da audiencia, cada coisa num card com seu dono. Sugestao: nunca derruba a classificacao.
     desdobramento = []
@@ -982,4 +1025,21 @@ if __name__ == '__main__':   # bateria rapida: python -m app.controladoria_motor
         ok += bom
         casos.append((nome, '', esperado))
         print('%s  %-28s -> %s conf %s (esperado %s)' % ('OK  ' if bom else 'FALHA', nome, r.get('ato'), r.get('confianca'), esperado))
+    # Contestacao: fatal na VESPERA util da audiencia, nunca no dia dela (Dr. Thiago, 27/11/2026, 0011350-53.2026.5.15.0188)
+    for nome, txt, pol, esperado in (
+            ('contestacao: vespera util', 'Fica V. Sa. notificado a comparecer a audiencia UNA designada para 01/12/2026 '
+             '08:45, oportunidade em que devera apresentar defesa, sob pena de revelia.', 'passivo', '2026-11-30'),
+            ('contestacao: segunda -> sexta', 'Vistos. Designo audiencia una para 07/12/2026 as 10:00. Apresentar defesa '
+             'ate a audiencia. Contestacao.', 'passivo', '2026-12-04'),
+            ('instrucao nao abre defesa', 'Notificado a comparecer a audiencia de instrucao designada para 10/02/2027 '
+             '13:00. Defesa ja apresentada.', 'passivo', None),
+            ('reclamante nao contesta', 'Fica V. Sa. notificado a comparecer a audiencia UNA designada para 01/12/2026 '
+             '08:45. A reclamada devera apresentar defesa.', 'ativo', None)):
+        r = classificar({'processo': 'x', 'tribunal': 'TRT15', 'orgao': '5a Vara do Trabalho de Jundiai', 'texto': txt,
+                         'data': '2026-11-10T03:00:00+00:00'}, {'nosso_polo': pol})
+        got = next((p.get('vencimento') for p in r.get('prazos') or [] if p.get('ato') == 'CONTESTACAO'), None)
+        bom = got == esperado
+        ok += bom
+        casos.append((nome, '', esperado))
+        print('%s  %-28s -> fatal %s (esperado %s)' % ('OK  ' if bom else 'FALHA', nome, got, esperado))
     print('\n%d/%d' % (ok, len(casos)))
