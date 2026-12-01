@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Redefinir senha</title>
+<link rel="icon" href="/favicon.svg">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --fundo:#07101f; --texto:#eaeff6; --suave:#97a3b6; --campo:#0b172b; --borda:rgba(130,160,220,.22);
+          --botao:#162a48; --ok:#7ee2a8; --erro:#ff8a8a; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; }
+  body { background:var(--fundo); color:var(--texto); font-family:Montserrat, system-ui, sans-serif;
+         display:flex; align-items:center; justify-content:center; min-height:100vh; padding:24px 16px; }
+  .card { width:100%; max-width:380px; }
+  .logo { display:block; width:48px; height:48px; margin:0 auto 18px; }
+  h1 { font-size:22px; font-weight:700; color:#fff; text-align:center; margin:0 0 6px; }
+  .sub { color:var(--suave); font-size:14px; text-align:center; margin:0 0 26px; line-height:1.5; }
+  label { display:block; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+          color:var(--suave); margin:0 0 6px; }
+  .campo { margin-bottom:16px; }
+  input { width:100%; padding:12px 14px; font:500 15px Montserrat, system-ui, sans-serif; color:var(--texto);
+          background:var(--campo); border:1px solid var(--borda); border-radius:8px; outline:none; }
+  input:focus { border-color:#6f8fd0; }
+  button { width:100%; padding:13px; font:600 15px Montserrat, system-ui, sans-serif; color:var(--texto);
+           background:var(--botao); border:1px solid var(--borda); border-radius:8px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .msg { min-height:20px; margin:14px 0 0; font-size:13px; line-height:1.5; text-align:center; }
+  .msg.ok { color:var(--ok); } .msg.erro { color:var(--erro); }
+  a { color:var(--texto); }
+  .voltar { display:block; text-align:center; margin-top:18px; font-size:13px; opacity:.75; }
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="logo" src="/logo-esc-simbolo.png" alt="">
+  <h1>Criar senha nova</h1>
+  <p class="sub" id="sub">Escolha uma senha com pelo menos 6 caracteres.</p>
+  <form id="f">
+    <div class="campo"><label for="s1">Senha nova</label>
+      <input id="s1" type="password" minlength="6" required autocomplete="new-password"></div>
+    <div class="campo"><label for="s2">Repita a senha nova</label>
+      <input id="s2" type="password" minlength="6" required autocomplete="new-password"></div>
+    <button id="b" type="submit">Salvar senha</button>
+  </form>
+  <p class="msg" id="m" role="status"></p>
+  <a class="voltar" href="/login">Voltar para o login</a>
+</main>
+<script>
+(function () {
+  var token = new URLSearchParams(location.search).get('t') || '';
+  // tira o token da barra de endereco e do historico assim que a pagina abre
+  if (token) history.replaceState(null, '', location.pathname);
+  var f = document.getElementById('f'), m = document.getElementById('m'), b = document.getElementById('b');
+  function aviso(txt, tipo) { m.textContent = txt; m.className = 'msg ' + (tipo || ''); }
+  if (!token) {
+    f.style.display = 'none';
+    document.getElementById('sub').textContent = 'Link incompleto. Peça um novo em "Esqueci minha senha" na tela de login.';
+    return;
+  }
+  f.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var s1 = document.getElementById('s1').value, s2 = document.getElementById('s2').value;
+    if (s1.length < 6) return aviso('A senha precisa de pelo menos 6 caracteres.', 'erro');
+    if (s1 !== s2) return aviso('As duas senhas não são iguais.', 'erro');
+    b.disabled = true; b.textContent = 'Salvando...'; aviso('');
+    fetch('/api/auth/redefinir-senha', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: token, nova_senha: s1 })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; });
+    }).then(function (x) {
+      if (x.ok) {
+        f.style.display = 'none';
+        aviso('Senha alterada. Você já pode entrar com a senha nova.', 'ok');
+        setTimeout(function () { location.href = '/login'; }, 2500);
+      } else {
+        aviso(x.j.detail || 'Não foi possível salvar. Tente de novo.', 'erro');
+        b.disabled = false; b.textContent = 'Salvar senha';
+      }
+    }).catch(function () {
+      aviso('Sem conexão com o sistema. Tente de novo.', 'erro');
+      b.disabled = false; b.textContent = 'Salvar senha';
+    });
+  });
+})();
+</script>
+</body>
+</html>

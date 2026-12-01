@@ -139,7 +139,7 @@ def _enviar_smtp(para, assunto, texto, html, anexos, cc, responder_para):
         return False, "; ".join(erros_anexo)
 
     msg = EmailMessage()
-    msg["From"] = "Escritório Modelo Advogados <%s>" % de
+    msg["From"] = "%s <%s>" % (os.getenv("ESC_EMAIL_NOME") or "Escritório Modelo Advogados", de)
     msg["To"] = ", ".join(_lista(para))
     if cc:
         msg["Cc"] = ", ".join(_lista(cc))
@@ -153,11 +153,20 @@ def _enviar_smtp(para, assunto, texto, html, anexos, cc, responder_para):
         principal, _, sub = tipo.partition("/")
         msg.add_attachment(conteudo, maintype=principal, subtype=sub or "octet-stream",
                            filename=nome)
+    # servidor configuravel (01/12/2026): o e-mail do escritorio e da Hostinger
+    # (ESC_SMTP_HOST=smtp.hostinger.com, ESC_SMTP_PORTA=465); sem nada, segue o Microsoft 365.
+    host = os.getenv("ESC_SMTP_HOST") or "smtp.office365.com"
+    porta = int(os.getenv("ESC_SMTP_PORTA") or 587)
     try:
-        with smtplib.SMTP("smtp.office365.com", 587, timeout=60) as s:
-            s.starttls()
-            s.login(usuario, senha)
-            s.send_message(msg)
+        if porta == 465:
+            with smtplib.SMTP_SSL(host, porta, timeout=60) as s:
+                s.login(usuario, senha)
+                s.send_message(msg)
+        else:
+            with smtplib.SMTP(host, porta, timeout=60) as s:
+                s.starttls()
+                s.login(usuario, senha)
+                s.send_message(msg)
         return True, None
     except Exception as e:
         return False, "SMTP falhou: %s: %s" % (type(e).__name__, e)
