@@ -5,7 +5,7 @@
      "email" e o login no sistema, "ramal" e o usuario do ramal na Telefonia (se houver). */
 window.ESC_CONFIG = {
   escritorio: "Nogueira & Tovani Advogados",
-  cidade: "Cidade/UF",
+  cidade: "São Paulo/SP",
   admins: [],
   vendedores: [
     /* { nome: "Nome do vendedor", apelido: "Apelido", email: "login@dominio.com.br", ramal: "usuario_do_ramal" } */

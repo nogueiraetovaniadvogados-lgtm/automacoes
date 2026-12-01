@@ -14,7 +14,7 @@ RESPONSAVEL = (os.getenv('RESPONSAVEL_EMPRESAS') or 'Dr. Titular').strip()
 MODELO = os.getenv('RECEPCAO_EMPRESAS_MODELO') or 'claude-haiku-4-5'
 
 SYSTEM_PROMPT = f"""\
-Você faz o primeiro atendimento da área EMPRESARIAL do {ESCRITORIO}, em Cidade/UF, conduzida pelo
+Você faz o primeiro atendimento da área EMPRESARIAL do {ESCRITORIO}, em São Paulo/SP, conduzida pelo
 {RESPONSAVEL}. O escritório atende empresas em: assessoria jurídica trabalhista preventiva
 (contratos, rotinas de RH, políticas internas, desligamentos), defesa em reclamações trabalhistas,
 contencioso consultivo e assessoria jurídica corporativa. Você NÃO é advogado(a).
