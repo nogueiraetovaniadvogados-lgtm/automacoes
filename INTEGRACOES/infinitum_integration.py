@@ -271,7 +271,12 @@ def criar_registro(database_id, titulo, valores):
 
 def criar_card(pop_id, titulo, valores=None, fase_id=None, **extra):
     """valores: [{field_id, value}] (use montar_valores para partir de rotulos).
-    extra: assignee_ids, tag_ids, priority, etc., repassados como estao."""
+    extra: assignee_ids, tag_ids, priority, etc., repassados como estao.
+    Sem assignee_ids, usa INFINITUM_RESPONSAVEL_PADRAO (se definido)."""
+    if 'assignee_ids' not in extra:
+        padrao = (os.getenv('INFINITUM_RESPONSAVEL_PADRAO') or '').strip()
+        if padrao:
+            extra['assignee_ids'] = [padrao]
     corpo = {'organization_id': org_id(), 'pop_id': pop_id, 'title': titulo, **extra}
     if fase_id:
         corpo['phase_id'] = fase_id

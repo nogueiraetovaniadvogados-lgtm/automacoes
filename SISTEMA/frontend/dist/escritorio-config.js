@@ -4,7 +4,7 @@
    - vendedores: equipe comercial. "nome" aparece nas metas e comissoes, "apelido" na saudacao,
      "email" e o login no sistema, "ramal" e o usuario do ramal na Telefonia (se houver). */
 window.ESC_CONFIG = {
-  escritorio: "Escritório Modelo Advogados",
+  escritorio: "Nogueira & Tovani Advogados",
   cidade: "Cidade/UF",
   admins: [],
   vendedores: [
