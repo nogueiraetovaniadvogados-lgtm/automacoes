@@ -65,7 +65,8 @@ def _prep():
 
 
 def _teto(p):
-    return float(os.getenv('TETO_%s' % p.upper(), TETO_PADRAO.get(p, 1500.0)))
+    # variavel presente e vazia no .env (TETO_EMPRESARIAL=) cai no padrao, em vez de derrubar o resumo
+    return float(os.getenv('TETO_%s' % p.upper()) or TETO_PADRAO.get(p, 1500.0))
 
 
 def _cacheado(chave, fn):
