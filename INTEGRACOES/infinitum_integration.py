@@ -98,7 +98,11 @@ def requisitar(metodo, caminho, params=None, json=None):
         try:
             r = requests.request(metodo, url, headers=get_headers(), params=params,
                                  json=json, timeout=TIMEOUT)
-            if r.status_code in (502, 503, 504) and metodo != 'POST' and espera:
+            # o gateway as vezes embrulha o 5xx do backend num HTTP 400
+            # ('backend returned status 502: ...'): conta como oscilacao tambem
+            embrulhado = r.status_code == 400 and any(
+                f'backend returned status {c}' in r.text for c in (502, 503, 504))
+            if (r.status_code in (502, 503, 504) or embrulhado) and metodo != 'POST' and espera:
                 time.sleep(espera)
                 continue
             break
