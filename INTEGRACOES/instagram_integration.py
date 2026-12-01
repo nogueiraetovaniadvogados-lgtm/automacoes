@@ -18,7 +18,7 @@ Funcoes principais:
   cota_publicacao(ig_id)                       -> int   (posts ja feitos em 24h)
   publicar_carrossel(ig_id, urls, legenda)     -> media_id | None
 
-Endpoints (Graph API v21):
+Endpoints (Graph API v27; a v21 foi desligada e o Meta ja respondia como v27):
   POST /{ig_id}/media           (item do carrossel e container do carrossel)
   POST /{ig_id}/media_publish   (publica o container)
   GET  /{container_id}?fields=status_code
@@ -30,7 +30,7 @@ import requests
 
 log = logging.getLogger('integracoes.instagram')
 
-BASE = 'https://graph.facebook.com/v21.0'
+BASE = 'https://graph.facebook.com/v27.0'
 
 # quanto esperamos um container ficar pronto antes de desistir
 TIMEOUT_CONTAINER = 120

@@ -365,7 +365,7 @@ def _meta_ads():
     acc = _env('META_ADS_ACCOUNT') or _env('META_AD_ACCOUNT')
     if acc and not acc.startswith('act_'):
         acc = 'act_' + acc
-    dias, url = {}, 'https://graph.facebook.com/v21.0/%s/insights' % acc
+    dias, url = {}, 'https://graph.facebook.com/v27.0/%s/insights' % acc
     params = {'fields': 'spend,actions', 'access_token': tok, 'time_increment': 1, 'limit': 500,
               'time_range': json.dumps({'since': str(INICIO), 'until': str(date.today())})}
     while url:

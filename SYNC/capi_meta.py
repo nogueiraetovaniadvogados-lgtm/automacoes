@@ -40,7 +40,7 @@ BANCO = '/opt/escritorio/SISTEMA/backend/sistema_esc.db'
 ESTADO = '/opt/escritorio/SYNC/capi_meta_state.json'
 PIXEL = os.getenv('META_PIXEL_ID', '')
 TOKEN = os.getenv('META_ADS_TOKEN', '')
-API = 'https://graph.facebook.com/v21.0/%s/events' % PIXEL
+API = 'https://graph.facebook.com/v27.0/%s/events' % PIXEL
 ENVIAR = '--enviar' in sys.argv
 JANELA_DIAS = 6          # a CAPI recusa evento com mais de 7 dias; deixo folga de 1
 

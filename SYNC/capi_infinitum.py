@@ -46,7 +46,7 @@ import infinitum_integration as I  # noqa: E402
 
 PIXEL = os.getenv('META_PIXEL_ID', '')
 TOKEN = os.getenv('META_CAPI_TOKEN') or os.getenv('META_ADS_TOKEN', '')
-API = 'https://graph.facebook.com/v21.0/%s/events' % PIXEL
+API = 'https://graph.facebook.com/v27.0/%s/events' % PIXEL
 POP_FUNIL = os.getenv('INFINITUM_POP_FUNIL', '238b6e51-9271-4838-9a33-c4f437d381a9')
 VALOR_CONTRATO = float(os.getenv('META_VALOR_CONTRATO') or 3500)
 ESTADO = Path(os.getenv('CAPI_INFINITUM_ESTADO') or RAIZ / 'config' / 'capi_infinitum_state.json')
