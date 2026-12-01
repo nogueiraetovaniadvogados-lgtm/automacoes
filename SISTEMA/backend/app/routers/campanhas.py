@@ -63,14 +63,28 @@ def _teto():
         return 1500.0
 
 
+def _com_aviso(fn):
+    """Roda fn() e, se o Meta recusou alguma chamada, poe o motivo em 'erro' (a tela mostra
+    o aviso em vez de zeros). Devolve (valor, teve_erro)."""
+    valor, aviso = meta.com_erros(fn)
+    if aviso and isinstance(valor, dict):
+        valor.setdefault('erro', aviso)
+    return valor, bool(aviso)
+
+
 def _cacheado(chave, fn):
     agora = time.time()
     hit = _cache.get(chave)
     if hit and agora - hit[0] < CACHE_SEG:
         return hit[1]
-    valor = fn()
-    _cache[chave] = (agora, valor)
+    valor, teve_erro = _com_aviso(fn)
+    if not teve_erro:                    # resposta com erro nao fica guardada
+        _cache[chave] = (agora, valor)
     return valor
+
+
+def _sem_cache(fn):
+    return _com_aviso(fn)[0]
 
 
 def _brl(x):
@@ -288,13 +302,28 @@ def _montar_anuncios(periodo: str):
 
 
 def _montar_dashboard(periodo: str) -> dict:
-    camps = meta.listar_campanhas(ativas=True)
+    # Tudo o que veiculou NO PERIODO, ativo hoje ou nao: antes so olhava as campanhas ativas
+    # agora, e a semana de uma campanha ja pausada sumia do painel (R$ 689 em 7 dias aparecia
+    # como zero em 01/12/2026). Uma chamada so, por campanha, em vez de uma por campanha.
+    status = {c['id']: c.get('effective_status', '') for c in meta.listar_campanhas()}
+    linhas = meta.insights(meta.CONTA_PADRAO, level='campaign', date_preset=periodo,
+                           fields='campaign_id,campaign_name,spend,impressions,reach,clicks,ctr,cpc,'
+                                  'actions,cost_per_action_type')
     itens = []
     total = {'gasto': 0.0, 'conversas': 0, 'avancadas': 0, 'impressoes': 0, 'alcance': 0, 'cliques': 0}
-    for c in camps:
-        r = meta.resumo_campanha(c['id'], date_preset=periodo) or {}
-        if not r.get('gasto') and not r.get('conversas'):
-            continue  # "ativa" no Meta mas sem veicular (ex.: data de fim ja passou)
+    for row in linhas:
+        gasto = round(float(row.get('spend', 0)), 2)
+        av = meta.avancadas(row.get('actions'))
+        r = {'gasto': gasto, 'conversas': meta.conversas(row.get('actions')),
+             'custo_por_conversa': meta.custo_por(row.get('cost_per_action_type')),
+             'avancadas': av, 'custo_por_avancada': round(gasto / av, 2) if av else None,
+             'impressoes': int(row.get('impressions', 0)), 'alcance': int(row.get('reach', 0)),
+             'cliques': int(row.get('clicks', 0)), 'ctr': round(float(row.get('ctr', 0)), 2),
+             'cpc': round(float(row.get('cpc', 0)), 2)}
+        if not r['gasto'] and not r['conversas']:
+            continue
+        c = {'id': row.get('campaign_id'), 'name': row.get('campaign_name', ''),
+             'effective_status': status.get(row.get('campaign_id'), '')}
         r = {
             'gasto': r.get('gasto', 0), 'conversas': r.get('conversas', 0),
             'custo_por_conversa': r.get('custo_por_conversa', 0),
@@ -364,7 +393,7 @@ async def dashboard(periodo: str = Query('today'), user: Usuario = Depends(usuar
         periodo = 'today'
     if meta.faltando():
         return {'periodo': periodo, 'campanhas': [], 'total': {}, 'erro': meta.faltando()}
-    return await asyncio.to_thread(_montar_dashboard, periodo)
+    return await asyncio.to_thread(_sem_cache, lambda: _montar_dashboard(periodo))
 
 
 @router.get('/serie')
@@ -372,4 +401,4 @@ async def serie(dias: int = Query(14), user: Usuario = Depends(usuario_atual)):
     _prep()
     if meta.faltando():
         return {'serie': []}
-    return await asyncio.to_thread(_montar_serie, dias)
+    return await asyncio.to_thread(_sem_cache, lambda: _montar_serie(dias))

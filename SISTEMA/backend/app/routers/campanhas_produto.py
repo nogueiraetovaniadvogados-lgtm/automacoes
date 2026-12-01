@@ -69,14 +69,28 @@ def _teto(p):
     return float(os.getenv('TETO_%s' % p.upper()) or TETO_PADRAO.get(p, 1500.0))
 
 
+def _com_aviso(fn):
+    """Roda fn() e, se o Meta recusou alguma chamada, poe o motivo em 'erro' (a tela mostra
+    o aviso em vez de zeros). Devolve (valor, teve_erro)."""
+    valor, aviso = meta.com_erros(fn)
+    if aviso and isinstance(valor, dict):
+        valor.setdefault('erro', aviso)
+    return valor, bool(aviso)
+
+
 def _cacheado(chave, fn):
     agora = time.time()
     hit = _cache.get(chave)
     if hit and agora - hit[0] < CACHE_SEG:
         return hit[1]
-    valor = fn()
-    _cache[chave] = (agora, valor)
+    valor, teve_erro = _com_aviso(fn)
+    if not teve_erro:                    # resposta com erro nao fica guardada
+        _cache[chave] = (agora, valor)
     return valor
+
+
+def _sem_cache(fn):
+    return _com_aviso(fn)[0]
 
 
 def _brl(x):
@@ -437,7 +451,7 @@ async def produto_dashboard(p: str = Query('trabalhista'), periodo: str = Query(
         periodo = 'today'
     if meta.faltando():
         return {'periodo': periodo, 'campanhas': [], 'total': {}}
-    return await asyncio.to_thread(_montar_dashboard, p, periodo)
+    return await asyncio.to_thread(_sem_cache, lambda: _montar_dashboard(p, periodo))
 
 
 @router.get('/produto/anuncios')

@@ -15,7 +15,7 @@ Funcoes principais:
   achar_campanha(account_id, nome_parcial)      -> dict | None
   resumo_campanha(camp_id, date_preset)         -> dict  (gasto, conversas, cpconv, ctr...)
 
-Endpoints (Graph API v21):
+Endpoints (Graph API v27; a v21 foi desligada e o Meta ja respondia como v27):
   GET /me/adaccounts
   GET /{account_id}/campaigns
   GET /{object_id}/insights
@@ -26,7 +26,7 @@ import requests
 
 log = logging.getLogger('integracoes.meta_ads')
 
-BASE = 'https://graph.facebook.com/v21.0'
+BASE = 'https://graph.facebook.com/v27.0'
 
 
 ENV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', '.env')
@@ -108,8 +108,51 @@ def _get(path, params=None):
         return {}
     if r.status_code != 200:
         log.warning(f'GET {path} {r.status_code}: {r.text[:200]}')
+        _anotar_erro(r)
         return {}
     return r.json() or {}
+
+
+# ------------------------------------------------------------------
+# Erros da ultima leitura: sem isso o painel mostrava "0 conversas, R$ 0"
+# quando o token expirava ou o Meta recusava a chamada. Quem monta a tela
+# chama com_erros(fn) e devolve o aviso no campo 'erro' em vez de zeros.
+# Por thread: cada pedido do painel roda em asyncio.to_thread.
+# ------------------------------------------------------------------
+import threading  # noqa: E402
+
+_erros = threading.local()
+
+
+def _anotar_erro(r):
+    lista = getattr(_erros, 'lista', None)
+    if lista is None:
+        return
+    try:
+        e = (r.json() or {}).get('error') or {}
+    except Exception:
+        e = {}
+    cod, msg = e.get('code'), (e.get('message') or r.text[:150])
+    if cod == 190 or r.status_code == 401:
+        lista.append('O token do Meta (META_ADS_TOKEN) expirou ou foi revogado. Gere outro no '
+                     'Gerenciador de Negócios e troque no config/.env.')
+    elif cod in (4, 17, 32, 613, 80000, 80004):
+        lista.append('O Meta limitou as consultas agora (limite de uso da API). Tente de novo em alguns minutos.')
+    elif cod in (10, 200, 270, 294):
+        lista.append('O token do Meta não tem permissão para esta conta de anúncios (%s).' % msg)
+    else:
+        lista.append('O Meta recusou a consulta (HTTP %s, código %s): %s' % (r.status_code, cod, msg))
+
+
+def com_erros(fn):
+    """Roda fn() e devolve (resultado, aviso_ou_None) com o 1o erro do Meta nessa execucao."""
+    _erros.lista = []
+    try:
+        res = fn()
+        lista = _erros.lista
+    finally:
+        _erros.lista = None
+    return res, (lista[0] if lista else None)
 
 
 def _post(obj_id, data):
