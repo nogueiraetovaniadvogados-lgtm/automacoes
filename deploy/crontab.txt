@@ -54,6 +54,7 @@ ESC_CONFIG_ENV=/opt/escritorio/config/.env
 
 # ---------- MARKETING (ligar com o Meta configurado) ----------
 #17 * * * *  cd $R && flock -n /tmp/esc-capi.lock $PY SYNC/capi_meta.py --enviar >> /var/log/escritorio/capi-meta.log 2>&1
+#17 * * * *  cd $R && flock -n /tmp/esc-capi.lock $PY SYNC/capi_infinitum.py --enviar >> /var/log/escritorio/capi-meta.log 2>&1   # 01/12/2026: substitui a linha acima (WhatsApp no Infinitum)
 #* * * * *  cd $R && flock -n /tmp/esc-estudio.lock $PY SYNC/estudio_conteudo.py >> /var/log/escritorio/estudio.log 2>&1
 #*/5 * * * *  cd $R && flock -n /tmp/esc-carrossel.lock $PY SYNC/render_carrossel.py --todas >> /var/log/escritorio/carrossel.log 2>&1
 
