@@ -35,5 +35,11 @@ sócios).
 ## Entrega
 - Monte o .docx no timbrado com a skill `timbrado`:
   `python .claude/skills/timbrado/montar_peca.py --texto saida/PECA.txt --saida "saida/<NOME>.docx"`
+- Documentos da defesa para juntada: mesmas regras de formato e tamanho da Etapa 6 da skill
+  `peticao-inicial-reclamante` (PDF/A-2b; **cada PDF com no máximo 10.485.760 bytes**, limite do PJe
+  para documento principal e anexos, testado no TRT-2 em 03/12/2026). Medir o arquivo final, mirar em
+  até ~9,5 MB; acima disso, comprimir e, se preciso, dividir por bloco lógico, como
+  `Cartões de Ponto (parte 1 de 3).pdf`. Cartões de ponto e holerites de contrato longo costumam passar
+  do limite. Entregar a tabela com Nº · Arquivo · Conteúdo · Páginas · Tamanho.
 - Registre em `saida/RESUMO.txt`, em até 5 linhas, a peça, as teses usadas e os pontos que pedem
   conferência.
