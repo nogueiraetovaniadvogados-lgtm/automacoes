@@ -183,6 +183,91 @@ def publicar_carrossel(ig_id, urls, legenda):
     return media_id
 
 
+# ============================================================
+# METRICAS (painel de marketing, 07/12/2026) - so leitura
+# ============================================================
+# Token: INSTAGRAM_TOKEN; sem ele, o META_ADS_TOKEN (System User do BM), que ja le seguidores e total de
+# posts. Alcance, visualizacoes e posts da semana exigem instagram_basic + instagram_manage_insights no
+# token: sem elas o Meta responde (#10) e o painel mostra o que falta, nunca um numero inventado.
+
+FALTA_PERMISSAO = ('Falta liberar instagram_basic e instagram_manage_insights no token do Meta '
+                   '(Business Manager > Usuarios do sistema > gerar token com essas permissoes)')
+
+
+def _token_leitura():
+    return (os.getenv('INSTAGRAM_TOKEN') or os.getenv('META_ADS_TOKEN') or '').strip()
+
+
+def _ler(path, params):
+    """(json, erro): a mensagem do Meta volta em erro, para a tela mostrar."""
+    tok = _token_leitura()
+    if not tok:
+        return None, 'sem token (INSTAGRAM_TOKEN ou META_ADS_TOKEN no config/.env)'
+    try:
+        r = requests.get(f'{BASE}/{path}', params=dict(params, access_token=tok), timeout=30)
+        j = r.json()
+    except Exception as e:
+        return None, 'Meta fora do ar: %s' % str(e)[:120]
+    if r.status_code != 200 or 'error' in j:
+        msg = (j.get('error') or {}).get('message') if isinstance(j, dict) else str(j)[:200]
+        if '(#10)' in str(msg) or 'permission' in str(msg).lower():
+            return None, FALTA_PERMISSAO
+        return None, 'Meta: %s' % str(msg)[:200]
+    return j, ''
+
+
+def _id_conta():
+    ig = (os.getenv('INSTAGRAM_ID') or '').strip()
+    if ig:
+        return ig, ''
+    j, erro = _ler('me/accounts', {'fields': 'instagram_business_account{id}'})
+    for p in (j or {}).get('data') or []:
+        if (p.get('instagram_business_account') or {}).get('id'):
+            return p['instagram_business_account']['id'], ''
+    return None, erro or 'nenhuma conta do Instagram ligada as Paginas deste token'
+
+
+def metricas(dias=7):
+    """{conta, seguidores, posts_total, periodo_dias, alcance, visualizacoes, interacoes, posts_periodo,
+    faltando: [..]}. Campo que nao veio fica None e o motivo vai em faltando."""
+    import time as _t
+    out = {'conta': None, 'seguidores': None, 'posts_total': None, 'periodo_dias': dias, 'alcance': None,
+           'visualizacoes': None, 'interacoes': None, 'posts_periodo': None, 'posts': [], 'faltando': []}
+    ig, erro = _id_conta()
+    if not ig:
+        out['faltando'].append(erro)
+        return out
+    j, erro = _ler(ig, {'fields': 'username,followers_count,media_count'})
+    if j:
+        out.update(conta=j.get('username'), seguidores=j.get('followers_count'), posts_total=j.get('media_count'))
+    else:
+        out['faltando'].append(erro)
+    fim = int(_t.time())
+    ini = fim - dias * 86400
+    j, erro = _ler(f'{ig}/insights', {'metric': 'reach,views,total_interactions', 'period': 'day',
+                                     'metric_type': 'total_value', 'since': ini, 'until': fim})
+    if j:
+        for m in j.get('data') or []:
+            v = (m.get('total_value') or {}).get('value')
+            chave = {'reach': 'alcance', 'views': 'visualizacoes', 'total_interactions': 'interacoes'}.get(m.get('name'))
+            if chave:
+                out[chave] = v
+    elif erro not in out['faltando']:
+        out['faltando'].append(erro)
+    j, erro = _ler(f'{ig}/media', {'fields': 'timestamp,media_type,like_count,comments_count,permalink,caption',
+                                  'limit': 50})
+    if j is not None:
+        corte = _t.strftime('%Y-%m-%d', _t.gmtime(ini))
+        posts = [p for p in j.get('data') or [] if str(p.get('timestamp') or '')[:10] >= corte]
+        out['posts_periodo'] = len(posts)
+        out['posts'] = [{'data': str(p.get('timestamp') or '')[:10], 'tipo': p.get('media_type'),
+                         'curtidas': p.get('like_count'), 'comentarios': p.get('comments_count'),
+                         'link': p.get('permalink'), 'legenda': str(p.get('caption') or '')[:90]} for p in posts]
+    elif erro not in out['faltando']:
+        out['faltando'].append(erro)
+    return out
+
+
 if __name__ == '__main__':
     # smoke test: so leitura, nao publica nada
     logging.basicConfig(level=logging.INFO, format='%(message)s')

@@ -396,6 +396,47 @@ async def dashboard(periodo: str = Query('today'), user: Usuario = Depends(usuar
     return await asyncio.to_thread(_sem_cache, lambda: _montar_dashboard(periodo))
 
 
+def _montar_instagram():
+    """Numeros do Instagram (07/12/2026): o que o token le + foto diaria dos seguidores no banco local
+    (a API nao da historico de seguidores; o crescimento da semana sai das fotos)."""
+    import instagram_integration as ig
+    m = ig.metricas(7)
+    hoje = date.today().isoformat()
+    try:
+        con = sqlite3.connect(str(BANCO), timeout=15)
+        con.execute('CREATE TABLE IF NOT EXISTS instagram_seguidores (dia TEXT PRIMARY KEY, seguidores INTEGER, '
+                    'posts_total INTEGER, em REAL)')
+        if m.get('seguidores') is not None:
+            con.execute('INSERT OR REPLACE INTO instagram_seguidores VALUES (?,?,?,?)',
+                        (hoje, m['seguidores'], m.get('posts_total'), time.time()))
+            con.commit()
+        corte = (date.today() - timedelta(days=7)).isoformat()
+        antes = con.execute('SELECT dia, seguidores FROM instagram_seguidores WHERE dia <= ? ORDER BY dia DESC LIMIT 1',
+                            (corte,)).fetchone()
+        m['historico'] = [{'dia': d, 'seguidores': s} for d, s in con.execute(
+            'SELECT dia, seguidores FROM instagram_seguidores ORDER BY dia DESC LIMIT 30').fetchall()][::-1]
+        con.close()
+        if antes and m.get('seguidores') is not None:
+            m['ganho_semana'] = m['seguidores'] - antes[1]
+            m['ganho_desde'] = antes[0]
+    except Exception as e:
+        m.setdefault('faltando', []).append('historico local: %s' % str(e)[:100])
+    return m
+
+
+@router.get('/instagram')
+async def instagram(user: Usuario = Depends(usuario_atual)):
+    """Seguidores, posts, alcance e visualizacoes do Instagram. Cache de 30 min."""
+    _prep()
+    agora = time.time()
+    hit = _cache.get('instagram')
+    if hit and agora - hit[0] < 1800:
+        return hit[1]
+    valor = await asyncio.to_thread(_montar_instagram)
+    _cache['instagram'] = (agora, valor)
+    return valor
+
+
 @router.get('/serie')
 async def serie(dias: int = Query(14), user: Usuario = Depends(usuario_atual)):
     _prep()

@@ -444,6 +444,7 @@ var FONTES = {
   ctrlDash:    { url: '/api/controladoria/dashboard', ciclo: 1 },
   intim:       { url: '/api/controladoria/intimacoes', ciclo: 1 },
   ctrlPainel:  { url: '/api/controladoria/painel', ciclo: 1 },
+  insta:       { url: '/api/campanhas/instagram', ciclo: 2 },
   cadastro:    { url: '/api/cadastro/resumo', ciclo: 1 },
   tarefas:     { url: '/api/tarefas/resumo', ciclo: 1 },
   audiencias:  { url: '/api/audiencias?periodo=proximas', ciclo: 1 },
@@ -486,7 +487,7 @@ var SECOES = [
   { k: 'processos', t: 'Processos', sub: 'Carteira, fases e linha do tempo', ic: 'proc' },
   { k: 'clientes', t: 'Clientes', sub: 'Base de clientes cadastrados', ic: 'cli' },
   { k: 'comercial', t: 'Comercial e CRM', sub: 'Leads, funis e atendimento no WhatsApp', ic: 'crm' },
-  { k: 'marketing', t: 'Marketing', sub: 'Campanhas Meta Ads ao vivo', ic: 'mkt' },
+  { k: 'marketing', t: 'Marketing', sub: 'Instagram e campanhas Meta Ads ao vivo', ic: 'mkt' },
   { k: 'agenda', t: 'Tarefas e audiências', sub: 'O que a equipe tem pela frente', ic: 'agenda' },
   { k: 'financeiro', t: 'Financeiro', sub: 'Receber, pagar e vencidos', ic: 'fin' },
   { k: 'equipe', t: 'Equipe', sub: 'RH, ponto e telefonia', ic: 'equipe' },
@@ -996,11 +997,26 @@ R.comercial = function () {
 };
 function miniNum(r, v) { return '<div style="background:var(--sup-2);border:1px solid var(--linha);border-radius:10px;padding:10px 12px"><div style="font-size:11.5px;color:var(--tx-3)">' + esc(r) + '</div><div class="num" style="font-size:20px;font-weight:700">' + v + '</div></div>'; }
 
+/* Instagram organico (07/12/2026): so o que a API do Meta devolve; o que falta de acesso aparece escrito. */
+function blocoInstagram() {
+  var g = S.insta;
+  if (!g || ERR.insta) return '<div class="sec">' + cartao('Instagram', estado('insta', 'Instagram')) + '</div>';
+  function v(x, fmt) { return x == null ? '<span style="color:var(--tx-3)">—</span>' : (fmt || num)(x); }
+  var falta = (g.faltando || []).length ? '<div class="aviso" style="margin-top:12px">' + ic('alerta') + '<div><b>Números que ainda não chegam:</b> ' + (g.faltando || []).map(esc).join(' · ') + '</div></div>' : '';
+  var h = '<div class="grade g-kpi">' +
+    kpi({ rot: 'Seguidores' + (g.conta ? ' · @' + g.conta : ''), val: v(g.seguidores), det: g.ganho_semana != null ? (g.ganho_semana >= 0 ? '+' : '') + num(g.ganho_semana) + ' desde ' + fmtData(g.ganho_desde) : 'o crescimento aparece depois de 7 dias de registro', destaque: true, spark: sparkline((g.historico || []).map(function (x) { return x.seguidores; })) }) +
+    kpi({ rot: 'Posts na semana', val: v(g.posts_periodo), det: g.posts_total != null ? num(g.posts_total) + ' posts no perfil' : '' }) +
+    kpi({ rot: 'Alcance (7 dias)', val: v(g.alcance), det: 'contas únicas alcançadas' }) +
+    kpi({ rot: 'Visualizações (7 dias)', val: v(g.visualizacoes), det: g.interacoes != null ? num(g.interacoes) + ' interações' : '' }) +
+    '</div>';
+  return '<div class="sec">' + h + falta + '</div>';
+}
+
 R.marketing = function () {
   var v = S.visao || {};
-  if (v.erro) return '<div class="aviso">' + ic('alerta') + '<div><b>Meta Ads indisponível:</b> ' + esc(v.erro) + '</div></div>';
+  if (v.erro) return blocoInstagram() + '<div class="aviso">' + ic('alerta') + '<div><b>Meta Ads indisponível:</b> ' + esc(v.erro) + '</div></div>';
   var mes = v.mes || {}, hoje = v.hoje || {}, ontem = v.ontem || {}, crm = v.crm || {}, orc = v.orcamento || {};
-  var h = '<div class="grade g-kpi">' +
+  var h = blocoInstagram() + '<div class="grade g-kpi">' +
     kpi({ rot: 'Investido hoje', val: valOu('visao', function () { return brl(hoje.gasto); }), delta: S.visao ? deltaTag(hoje.gasto, ontem.gasto) : null, det: S.visao ? 'ontem ' + brl(ontem.gasto) : '', destaque: true }) +
     kpi({ rot: 'Conversas hoje', val: valOu('visao', function () { return num(hoje.conversas); }), delta: S.visao ? deltaTag(hoje.conversas, ontem.conversas) : null, det: S.visao ? 'CPL ' + brl(hoje.custo) + ' · ontem ' + brl(ontem.custo) : '' }) +
     kpi({ rot: 'Leads de campanha no CRM', val: valOu('visao', function () { return num(crm.hoje); }), det: crm.sete != null ? num(crm.sete) + ' em 7 dias · ontem ' + num(crm.ontem) : '' }) +
