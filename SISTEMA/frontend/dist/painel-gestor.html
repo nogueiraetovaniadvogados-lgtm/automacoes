@@ -899,6 +899,7 @@ function desenharFeed() {
 function statusDe(a) {
   if (a.desligado) return ["Ainda não ligado", ""];
   if (a.tipo === "robo" && REAL && !(REAL.robos[a.id] || {}).instalado) return ["Não roda neste computador", ""];
+  if (a.tipo === "robo" && REAL && (REAL.robos[a.id] || {}).desativado) return ["Desligado neste servidor", ""];
   if (a.ocupadoReal) return [a.tipo === "robo" ? "Rodando agora" : "Trabalhando agora", "on"];
   if (a.fazendo) return [a.tipo === "robo" ? `Rodando: ${a.fazendo.txt.toLowerCase()}` : `Trabalhando: ${a.fazendo.txt.toLowerCase()}`, "on"];
   if (a.tarefa) return ["A caminho", "mov"];
@@ -1142,6 +1143,7 @@ function fichaAcao(a) {
   if (a.tipo === "robo") {
     const r = REAL && REAL.robos[a.id];
     const info = !r ? "" : !r.instalado ? "Esta rotina não está instalada neste computador: roda no computador do Thiago."
+      : r.desativado ? "Instalada neste servidor, mas desligada (ainda roda no computador do Thiago)."
       : `Última execução: ${r.ultima ? fmtDH(r.ultima) : "—"} · próxima: ${r.proxima ? fmtDH(r.proxima) : "—"}`;
     return `<p class="nota" style="margin:10px 0 0">${esc(info)} Roda sozinho pelo Agendador do Windows; não tem botão aqui para não rodar em dobro.</p>`;
   }

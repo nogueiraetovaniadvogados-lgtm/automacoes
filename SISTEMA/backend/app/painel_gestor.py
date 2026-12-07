@@ -23,6 +23,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 from datetime import date, datetime, timedelta
@@ -107,13 +108,42 @@ def _ler_agendador():
     return {d['nome']: d for d in dados}
 
 
+SYSTEMD = {'triagem': 'esc-controladoria-auto', 'pecas': 'esc-controladoria-pecas', 'vigia': 'esc-vigia-publicacoes'}
+
+
+def _ler_systemd():
+    """VPS (Linux): os timers esc-* fazem o papel do Agendador. Devolve no mesmo formato de _ler_agendador."""
+    out = {}
+    for k, unit in SYSTEMD.items():
+        r = subprocess.run(['systemctl', 'show', unit + '.timer', unit + '.service', '-p',
+                            'Id,ActiveState,UnitFileState,LoadState,LastTriggerUSec,NextElapseUSecRealtime'],
+                           capture_output=True, text=True, timeout=15)
+        blocos = [dict(ln.split('=', 1) for ln in b.splitlines() if '=' in ln) for b in r.stdout.strip().split('\n\n')]
+        tm = next((b for b in blocos if b.get('Id', '').endswith('.timer')), {})
+        sv = next((b for b in blocos if b.get('Id', '').endswith('.service')), {})
+        if tm.get('LoadState') != 'loaded':
+            continue
+
+        def iso(v):
+            try:
+                return datetime.strptime(' '.join(v.split()[1:3]), '%Y-%m-%d %H:%M:%S').isoformat()
+            except (ValueError, IndexError):
+                return ''
+        out[ROBOS[k]['tarefa']] = {
+            'nome': ROBOS[k]['tarefa'], 'resultado': None,
+            'estado': 'Running' if sv.get('ActiveState') in ('active', 'activating') else
+                      'Ready' if tm.get('ActiveState') == 'active' else 'Disabled',
+            'ultima': iso(tm.get('LastTriggerUSec', '')), 'proxima': iso(tm.get('NextElapseUSecRealtime', ''))}
+    return out
+
+
 def robos(cache_seg=45):
     """{id: {nome_tarefa, instalado, rodando, ultima, proxima, resultado, quando, script}}."""
     with _rob_lock:
         if _rob_cache['valor'] is not None and time.time() - _rob_cache['em'] < cache_seg:
             return _rob_cache['valor']
         try:
-            ag, erro = (_ler_agendador() if os.name == 'nt' else {}), None
+            ag, erro = (_ler_agendador() if os.name == 'nt' else _ler_systemd()), None
         except Exception as e:
             ag, erro = {}, str(e)[:150]
         out = {}
@@ -461,7 +491,7 @@ def rodar_pedido(p):
     env = dict(os.environ)
     env.pop('ANTHROPIC_API_KEY', None)                       # assinatura, nunca credito de API
     sem_plugin = json.dumps({'enabledPlugins': {'rubber-duck@anthropic-plugin-directory': False}})
-    py = str(RAIZ / '.venv' / 'Scripts' / 'python.exe')
+    py = sys.executable                                     # Windows (.venv) ou VPS (venv/bin)
     cmd = [_claude_exe(), '-p', '--model', 'sonnet', '--permission-mode', 'acceptEdits', '--settings', sem_plugin,
            '--add-dir', str(work), '--allowedTools', 'Skill', 'Read', 'Write', 'Edit', 'Glob', 'Grep',
            'Bash(%s:*)' % py.replace('\\', '/'), 'Bash(python:*)']
