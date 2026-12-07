@@ -221,10 +221,17 @@ def _id_conta():
     ig = (os.getenv('INSTAGRAM_ID') or '').strip()
     if ig:
         return ig, ''
-    j, erro = _ler('me/accounts', {'fields': 'instagram_business_account{id}'})
-    for p in (j or {}).get('data') or []:
-        if (p.get('instagram_business_account') or {}).get('id'):
-            return p['instagram_business_account']['id'], ''
+    # o token alcanca mais de uma Pagina (07/12/2026: tambem a pessoal do Dr. Wagner): escolher pelo @ do escritorio
+    alvo = (os.getenv('INSTAGRAM_USUARIO') or 'nogueiraetovani').lstrip('@').lower()
+    j, erro = _ler('me/accounts', {'fields': 'instagram_business_account{id,username}'})
+    contas = [p['instagram_business_account'] for p in (j or {}).get('data') or []
+              if (p.get('instagram_business_account') or {}).get('id')]
+    for c in contas:
+        if str(c.get('username') or '').lower() == alvo:
+            return c['id'], ''
+    if contas:
+        return None, 'o token nao alcanca @%s (alcanca: %s); defina INSTAGRAM_ID ou INSTAGRAM_USUARIO' % (
+            alvo, ', '.join('@%s' % c.get('username') for c in contas))
     return None, erro or 'nenhuma conta do Instagram ligada as Paginas deste token'
 
 
