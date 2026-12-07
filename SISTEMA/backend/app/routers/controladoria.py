@@ -783,6 +783,19 @@ async def resumo(user: Usuario = Depends(usuario_atual)):
             'monitores': mons}
 
 
+@router.get('/painel')
+async def painel(user: Usuario = Depends(usuario_atual)):
+    """Painel da controladoria na Central (07/12/2026): publicacoes novas x tarefa, prazos da semana e fatais,
+    segredo de justica aguardando conferencia, atrasados e com quem esta. So leitura."""
+    from .. import painel_controladoria as PC
+    intims = (cache_get('intimacoes') or {}).get('intimacoes') or []
+    lista, erro, rodando, em = await asyncio.to_thread(PC.cards)
+    d = await asyncio.to_thread(PC.montar, intims, lista)
+    d['infinitum'] = {'carregado': lista is not None, 'atualizando': rodando, 'erro': erro,
+                      'lido_em': em or None}
+    return d
+
+
 @router.get('/dashboard')
 async def dashboard(user: Usuario = Depends(usuario_atual)):
     """Painel do dia (tudo numa chamada) — prazos, intimacoes, audiencias, carteira, atividade."""
