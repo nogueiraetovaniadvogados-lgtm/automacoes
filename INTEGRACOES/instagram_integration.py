@@ -24,6 +24,7 @@ Endpoints (Graph API v27; a v21 foi desligada e o Meta ja respondia como v27):
   GET  /{container_id}?fields=status_code
 """
 import os
+import sys
 import time
 import logging
 import requests
@@ -278,6 +279,11 @@ if __name__ == '__main__':
             if '=' in linha and not linha.startswith('#'):
                 k, v = linha.split('=', 1)
                 os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    if sys.argv[1:2] == ['metricas']:
+        # python INTEGRACOES/instagram_integration.py metricas [dias]  -> JSON (usado pela skill mkt-instagram)
+        import json
+        print(json.dumps(metricas(int(sys.argv[2]) if len(sys.argv) > 2 else 7), ensure_ascii=False, indent=1))
+        sys.exit(0)
     print('Token presente:', bool(get_token()))
     conta = descobrir_conta()
     if conta:
