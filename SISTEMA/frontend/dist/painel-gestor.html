@@ -144,6 +144,16 @@ main{min-width:0;display:flex;flex-direction:column;gap:16px}
 .prazo.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
 .prazo.ok{color:var(--good);background:color-mix(in srgb,var(--good) 13%,transparent)}
 .caso .acoes{grid-column:1/-1;margin-top:4px}
+/* mesas reais (07/12/2026) */
+.form-pedido{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px}
+.form-pedido input,.form-pedido select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0}
+.form-pedido .larga{grid-column:1/-1}
+.pedidos{list-style:none;margin:8px 0 0;padding:0}
+.pedidos li{padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.pedidos code,.caso code{font-family:var(--f-mono);font-size:12px;word-break:break-all}
+.det{grid-column:1/-1;font-size:13px;color:var(--muted);background:var(--chip);border-radius:8px;padding:8px 10px}
+.det ul{margin:4px 0 0;padding-left:18px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
 /* numeros reais do Instagram (07/12/2026) */
 .ig-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
 .ig-kpi .r{font-size:12.5px;color:var(--muted)}
@@ -192,7 +202,7 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
       <div class="quem" id="quem"></div>
     </div>
     <nav id="nav" aria-label="Menu"></nav>
-    <div class="pe">Demonstração. Clientes, processos e valores são fictícios; o movimento é simulado até ligarmos ADVBOX, DJEN, Instagram e financeiro.</div>
+    <div class="pe">Ao vivo: cada movimento vem do registro real de um robô ou agente do escritório. O que ainda não está ligado aparece assim, sem inventar.</div>
   </aside>
 
   <main>
@@ -204,7 +214,7 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
           <p id="ag-sub">Tudo o que roda no back-end do escritório, ao vivo: agentes com personalidade, robôs agendados, skills e os documentos que eles leem.</p>
         </div>
         <div class="dir">
-          <span class="chip proto">Demonstração · atividade simulada</span>
+          <span class="chip proto" id="selo-real">Ao vivo · dados do escritório</span>
           <div class="ctl" role="group" aria-label="Velocidade">
             <button id="vel-1" data-vel="1" aria-pressed="true">1x</button>
             <button id="vel-2" data-vel="2" aria-pressed="false">2x</button>
@@ -220,21 +230,22 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
             <div class="num"><span class="pt" style="background:#5FD89A"></span><b id="c-trab">0</b><span>agentes trabalhando</span></div>
             <div class="num"><span class="pt" style="background:#8A94A6"></span><b id="c-desc">0</b><span>descansando</span></div>
             <div class="num"><span class="pt" style="background:#7CF2D0"></span><b id="c-robos">0</b><span>robôs em rota</span></div>
-            <div class="num"><span class="pt" style="background:#E4C77E"></span><b id="c-feito">0</b><span>tarefas concluídas hoje</span></div>
+            <div class="num"><span class="pt" style="background:#E4C77E"></span><b id="c-feito">0</b><span>registros hoje</span></div>
           </div>
           <div class="card tela">
             <canvas id="office" width="960" height="540" role="img" aria-label="Escritório em pixel art com os agentes e robôs do escritório se movendo conforme as automações rodam"></canvas>
             <div class="dica" id="dica"></div>
             <div class="legenda">
-              <span><i style="background:#4C6FD8"></i>Pessoa = agente com personalidade (.claude/agents)</span>
-              <span><i style="background:#7CF2D0"></i>Robô = automação agendada (automacoes/*.py)</span>
+              <span><i style="background:#4C6FD8"></i>Pessoa = agente (skill do Claude Code)</span>
+              <span><i style="background:#7CF2D0"></i>Robô = rotina do Agendador do Windows (SYNC/*.py)</span>
               <span><i style="background:#E0782E"></i>Porta = ferramenta que o cliente já usa (gestão, disparador, financeiro)</span>
               <span><i style="background:#C9A15A"></i>Estante = POPs e regras (.md)</span>
             </div>
           </div>
           <div class="card">
             <h3>Ao vivo</h3>
-            <div class="sub">Cada linha é um passo que um agente ou robô deu agora.</div>
+            <div class="sub">O que os robôs e agentes registraram nas últimas 48 horas, com a hora real.</div>
+            <p class="nota" id="aviso-maquina" hidden style="margin:0 0 8px"></p>
             <ul class="feed" id="feed"></ul>
           </div>
         </div>
@@ -274,19 +285,19 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
             <tr><td>Documentos</td><td><b>Google Drive</b></td><td>OneDrive, SharePoint</td></tr>
           </tbody>
         </table></div>
-        <p class="nota" style="margin:12px 0 0">Cada linha vira uma porta no escritório dos agentes. O movimento que você vê aqui é simulado; no ar, cada passo vem do registro real do agente ou do serviço agendado.</p>
+        <p class="nota" style="margin:12px 0 0">Cada linha vira uma porta no escritório dos agentes. Cada passo que você vê vem do registro real do robô (Agendador do Windows e logs) ou do agente (banco do sistema).</p>
       </div>
     </section>
 
     <!-- ===================== INICIO (GESTOR) ===================== -->
     <section id="v-inicio" hidden>
-      <div class="topo"><div><h1 id="ini-ola">Bom dia, Dr. Wagner.</h1><p>O que pede atenção hoje e o que os agentes estão fazendo. Números de exemplo até ligarmos as fontes.</p></div></div>
+      <div class="topo"><div><h1 id="ini-ola">Bom dia, Dr. Wagner.</h1><p>O que pede atenção hoje (controladoria e Infinitum) e o que os agentes estão fazendo agora.</p></div></div>
       <div style="height:12px"></div>
       <div class="card numeros">
-        <div class="num"><b>6</b><span>prazos em 48 h</span></div>
-        <div class="num"><b>4</b><span>intimações pendentes</span></div>
-        <div class="num"><b>R$ 8.450</b><span>vencido no Asaas</span></div>
-        <div class="num"><b>3</b><span>em segredo de justiça p/ conferir</span></div>
+        <div class="num"><b id="ini-fatais">…</b><span>prazos fatais em até 2 dias</span></div>
+        <div class="num"><b id="ini-sem-card">…</b><span>publicações novas sem tarefa</span></div>
+        <div class="num"><b id="ini-atrasados">…</b><span>tarefas atrasadas</span></div>
+        <div class="num"><b id="ini-segredo">…</b><span>em segredo de justiça p/ conferir</span></div>
       </div>
       <div style="height:16px"></div>
       <div class="g2">
@@ -303,9 +314,9 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
             <thead><tr><th>Quem</th><th>Telas</th><th>Pode fazer pelo painel</th></tr></thead>
             <tbody>
               <tr><td><b>Gestor</b></td><td>Painel do Gestor inteiro e o escritório dos agentes</td><td>Tudo, e acompanha cada agente e robô</td></tr>
-              <tr><td><b>Jurídico</b></td><td>Minha mesa, prazos, clientes, agentes do jurídico</td><td>Produzir peça, conferir prazo, atualizar cliente</td></tr>
-              <tr><td><b>Financeiro</b></td><td>Minha mesa, cobranças, agentes do financeiro</td><td>Gerar cobrança, disparar lembrete, emitir nota</td></tr>
-              <tr><td><b>Marketing</b></td><td>Minha mesa, números do Instagram, agentes do marketing</td><td>Roteiro, edição de vídeo, relatório do Instagram</td></tr>
+              <tr><td><b>Jurídico</b></td><td>Minha mesa, prazos, clientes, agentes do jurídico</td><td>Produzir peça, ver a análise do prazo, pedir revisão</td></tr>
+              <tr><td><b>Financeiro</b></td><td>Minha mesa, cobranças, agentes do financeiro</td><td>Nada ainda: o Asaas não está ligado</td></tr>
+              <tr><td><b>Marketing</b></td><td>Minha mesa, números do Instagram, agentes do marketing</td><td>Roteiro, pauta, edição de vídeo, relatório do Instagram</td></tr>
             </tbody>
           </table></div>
         </div>
@@ -314,21 +325,21 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
 
     <!-- ===================== MESA DO JURIDICO ===================== -->
     <section id="v-mesa-jur" hidden>
-      <div class="topo"><div><h1>Minha mesa</h1><p>O que é seu hoje. Cada botão roda um agente no terminal do escritório, seguindo o POP, e o resultado vai para o ADVBOX ou sai pelo WhatsApp. Você acompanha em Agentes do jurídico.</p></div></div>
+      <div class="topo"><div><h1>Minha mesa</h1><p>Publicações pendentes com a análise do motor da controladoria. "Produzir peça" põe na fila da rotina de peças; a minuta vai para a revisão do advogado no card do Infinitum. Nada é protocolado.</p></div></div>
       <div style="height:12px"></div>
       <div class="mesa" id="mesa-jur"></div>
     </section>
 
     <!-- ===================== MESA DO FINANCEIRO ===================== -->
     <section id="v-mesa-fin" hidden>
-      <div class="topo"><div><h1>Minha mesa</h1><p>Cobranças que pedem ação. Cada botão roda um agente ou robô do financeiro no Asaas e no disparador do escritório.</p></div></div>
+      <div class="topo"><div><h1>Minha mesa</h1><p>Cobranças, lembretes e notas fiscais pelo Asaas.</p></div></div>
       <div style="height:12px"></div>
       <div class="mesa" id="mesa-fin"></div>
     </section>
 
     <!-- ===================== MESA DO MARKETING ===================== -->
     <section id="v-mesa-mkt" hidden>
-      <div class="topo"><div><h1>Minha mesa</h1><p>Pauta da semana. Cada botão roda um agente do marketing; tudo sai para aprovação antes de publicar, dentro do Provimento 205/2021 da OAB.</p></div></div>
+      <div class="topo"><div><h1>Minha mesa</h1><p>Cada pedido roda um agente do marketing (Claude Code da assinatura). Tudo sai como arquivo para aprovação, dentro do Provimento 205/2021 da OAB. Nada é publicado.</p></div></div>
       <div style="height:12px"></div>
       <div class="mesa" id="mesa-mkt"></div>
     </section>
@@ -361,11 +372,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 const rndi = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const hora = () => new Date().toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
 
-// ======================================================== dados (ficticios)
-const CLIENTES = ["Transportes Serra Azul", "Maria do Socorro Lima", "Agro Bacuri ME", "João Batista Rocha", "Clínica Vida Plena",
-  "Construtora Tocantins", "Ana Paula Ferreira", "Posto Rota 010", "Mercado Bom Preço", "Carlos Eduardo Nunes"];
-const LEADS = ["Rafael Moura", "Patrícia Gomes", "Edson Alves", "Luana Prado", "Marcos Tavares"];
-const NOVOS = ["Júlia (estagiária)", "Pedro (estagiário)", "Dra. Camila (associada)"];
+// ======================================================== dados (reais: vem de /api/painel-gestor)
 
 const PORTAS = [
   {id: "ADVBOX", cor: "#2F5FD0", esc: "#1C3B86", txt: "#FFFFFF"},
@@ -388,7 +395,7 @@ const DOCS = [
   {nome: "Fechamento financeiro", faz: "Fechamento do mês e conferência das cobranças.", arquivo: "POP a montar com a equipe", cor: "#3E9B5B"},
   {nome: "CLAUDE.md", faz: "Mapa do escritório para os agentes: quem é quem, onde fica cada coisa, o que nunca fazer.", arquivo: "CLAUDE.md", cor: "#B5872A"},
   {nome: "Timbrado e modelos", faz: "Papel timbrado e peças-modelo, para a minuta sair no padrão do escritório.", arquivo: ".claude/skills/timbrado/", cor: "#8A6040"},
-].map(d => ({...d, lido: rndi(2, 9)}));
+];
 
 const SKILLS = [
   {nome: "peticao-inicial-reclamante", faz: "Petição inicial trabalhista do reclamante.", arquivo: ".claude/skills/peticao-inicial-reclamante/", quem: ["lia"]},
@@ -398,11 +405,13 @@ const SKILLS = [
   {nome: "contrarrazoes-ro", faz: "Contrarrazões ao recurso ordinário.", arquivo: ".claude/skills/contrarrazoes-ro/", quem: ["teo"]},
   {nome: "embargos-declaracao", faz: "Embargos de declaração.", arquivo: ".claude/skills/embargos-declaracao/", quem: ["teo"]},
   {nome: "razoes-finais", faz: "Razões finais.", arquivo: ".claude/skills/razoes-finais/", quem: ["teo"]},
-  {nome: "liquidacao-previa", faz: "Liquidação prévia dos pedidos.", arquivo: ".claude/skills/liquidacao-previa/", quem: ["nina"]},
-  {nome: "revisao-inicial / recursos / integral", faz: "Revisão objetiva da peça antes do advogado.", arquivo: ".claude/skills/revisao-*/", quem: ["nina"]},
-  {nome: "revisao-controladoria", faz: "Classifica a intimação e confere o prazo.", arquivo: ".claude/skills/revisao-controladoria/", quem: ["bento"]},
+    {nome: "revisao-inicial / recursos / integral", faz: "Revisão objetiva da peça antes do advogado.", arquivo: ".claude/skills/revisao-*/", quem: ["nina"]},
+  {nome: "motor da controladoria", faz: "Classifica a publicação e calcula o prazo fatal e interno.", arquivo: "SISTEMA/backend/app/controladoria_motor/", quem: ["bento", "triagem"]},
   {nome: "timbrado", faz: "Transforma a minuta em .docx no papel timbrado do escritório.", arquivo: ".claude/skills/timbrado/", quem: ["lia", "teo"]},
-  {nome: "Instagram (Meta)", faz: "Lê seguidores, alcance e desempenho dos posts. A ligar.", arquivo: "API Meta", quem: ["clara", "rui"]},
+  {nome: "mkt-roteiro / mkt-pauta", faz: "Roteiro, legenda, carrossel e pauta de conteúdo.", arquivo: ".claude/skills/mkt-roteiro/ + mkt-pauta/", quem: ["clara"]},
+  {nome: "mkt-video", faz: "Decupagem, legendas e textos na tela de um vídeo gravado.", arquivo: ".claude/skills/mkt-video/", quem: ["duda"]},
+  {nome: "mkt-revisao-oab", faz: "Confere o conteúdo contra o Provimento 205/2021 antes de entregar.", arquivo: ".claude/skills/mkt-revisao-oab/", quem: ["clara", "duda"]},
+  {nome: "Instagram (Meta)", faz: "Lê seguidores, alcance e desempenho dos posts (ligado em 07/12/2026).", arquivo: "INTEGRACOES/instagram_integration.py + skill mkt-instagram", quem: ["rui"]},
 ];
 
 const DEPTO_NOME = {juridico: "Jurídico", atendimento: "Marketing", financeiro: "Financeiro", gestao: "Gestão"};
@@ -415,125 +424,73 @@ const RACK = [366, 402, 438];
 
 const AGENTES = [
   {id: "lia", nome: "Lia", papel: "Peças trabalhistas", depto: "juridico", camisa: "#4C6FD8", pele: "#F1C7A3", cabelo: "#3A2416", acc: "oculos",
-    arquivo: ".claude/skills/peticao-inicial-reclamante + contestacao-reclamada + replica", quando: "Sob demanda: botão Produzir peça",
-    faz: "Faz a minuta da inicial, da contestação ou da réplica no padrão do escritório e deixa para a revisão do advogado.", usa: ["DNA_ESCRITORIO.md", "timbrado", "DJEN", "ADVBOX"]},
+    arquivo: "SYNC/controladoria_pecas.py + skills peticao-inicial-reclamante, contestacao-reclamada, replica, timbrado", quando: "Quando a controladoria põe uma peça na fila ou pelo botão Produzir peça",
+    faz: "Redige a minuta no padrão do escritório e deixa no card do Infinitum, na fase Revisão, para o advogado.", usa: ["DNA_ESCRITORIO.md", "timbrado", "DJEN", "INFINITUM"]},
   {id: "teo", nome: "Téo", papel: "Recursos", depto: "juridico", camisa: "#2E9A7E", pele: "#C98E6A", cabelo: "#111111", acc: "barba",
-    arquivo: ".claude/skills/ro-recurso-ordinario + contrarrazoes-ro + embargos-declaracao + razoes-finais", quando: "Sob demanda: sentença ou acórdão publicado",
-    faz: "Redige recurso ordinário, contrarrazões, embargos de declaração e razões finais.", usa: ["Recursos trabalhistas", "timbrado", "DJEN"]},
-  {id: "nina", nome: "Nina", papel: "Revisão e cálculos", depto: "juridico", camisa: "#B5872A", pele: "#E8B48F", cabelo: "#6B3F1D", acc: "coque",
-    arquivo: ".claude/skills/revisao-integral + liquidacao-previa", quando: "Antes de cada protocolo",
-    faz: "Revisa a peça com critérios objetivos e faz a liquidação prévia dos pedidos.", usa: ["Revisão de peças", "DNA_ESCRITORIO.md"]},
+    arquivo: "SYNC/controladoria_pecas.py + skills ro-recurso-ordinario, contrarrazoes-ro, embargos-declaracao, razoes-finais", quando: "Quando a peça da fila é recurso, contrarrazões, embargos ou razões finais",
+    faz: "Redige recurso ordinário, contrarrazões, embargos de declaração e razões finais, para a revisão do advogado.", usa: ["Recursos trabalhistas", "timbrado", "DJEN"]},
+  {id: "nina", nome: "Nina", papel: "Revisão de peças", depto: "juridico", camisa: "#B5872A", pele: "#E8B48F", cabelo: "#6B3F1D", acc: "coque",
+    arquivo: ".claude/skills/revisao-integral", quando: "Sob demanda: Minha mesa do jurídico, Pedir revisão",
+    faz: "Revisa uma peça (.docx) com critérios objetivos e devolve o parecer com STATUS. Não altera a peça.", usa: ["Revisão de peças", "DNA_ESCRITORIO.md"]},
   {id: "bento", nome: "Bento", papel: "Controladoria", depto: "juridico", camisa: "#7A4FD0", pele: "#8D5A3B", cabelo: "#0D0D0D", acc: "fone",
-    arquivo: ".claude/skills/revisao-controladoria", quando: "Quando o Vigia acha intimação nova",
-    faz: "Classifica a intimação, calcula prazo fatal e interno e abre a tarefa no ADVBOX. Processo em segredo de justiça vai marcado para conferência nos autos.", usa: ["Controladoria", "DJEN", "ADVBOX", "feriados de SP"]},
-  {id: "clara", nome: "Clara", papel: "Roteiro e copy", depto: "atendimento", camisa: "#D9577B", pele: "#F4D2B4", cabelo: "#C9A15A", acc: "laco",
-    arquivo: ".claude/agents/marketing-roteiro.md (a ligar)", quando: "Sob demanda: pauta da semana",
-    faz: "Escreve roteiro de vídeo, legenda e carrossel por área (trabalhista, família, cível e tributário), dentro do Provimento 205.", usa: ["Marketing e Provimento 205", "Instagram (Meta)"]},
+    arquivo: "SYNC/controladoria_auto.py (tabela controladoria_auto_log)", quando: "Cada rodada da Triagem (a cada 30 min)",
+    faz: "Dá ciência no que não tem prazo para nós e cadastra o prazo do resto. Segredo de justiça vai marcado para conferir nos autos.", usa: ["Controladoria", "DJEN", "INFINITUM", "feriados de SP"]},
+  {id: "clara", nome: "Clara", papel: "Roteiro e pauta", depto: "atendimento", camisa: "#D9577B", pele: "#F4D2B4", cabelo: "#C9A15A", acc: "laco",
+    arquivo: ".claude/skills/mkt-roteiro + mkt-pauta + mkt-revisao-oab", quando: "Sob demanda: Minha mesa do marketing",
+    faz: "Escreve roteiro, legenda e carrossel e monta a pauta, dentro do Provimento 205. Entrega arquivo para aprovação.", usa: ["Marketing e Provimento 205", "Instagram (Meta)"]},
   {id: "duda", nome: "Duda", papel: "Edição de vídeo", depto: "atendimento", camisa: "#E0782E", pele: "#E8B48F", cabelo: "#2B1B12", acc: "",
-    arquivo: ".claude/agents/marketing-video.md (a ligar)", quando: "Quando chega gravação nova no Drive",
-    faz: "Corta a gravação, põe legenda e gancho e entrega o vídeo pronto para aprovar.", usa: ["Drive", "Marketing e Provimento 205"]},
-  {id: "mel", nome: "Mel", papel: "Financeiro", depto: "financeiro", camisa: "#3E9B5B", pele: "#B07A55", cabelo: "#2B1B12", acc: "oculos",
-    arquivo: ".claude/agents/financeiro.md (a ligar)", quando: "Sob demanda e no fechamento do dia",
-    faz: "Gera cobrança, confere pagamento, cuida da nota fiscal e do relatório do dia.", usa: ["Asaas", "Fechamento financeiro"]},
+    arquivo: ".claude/skills/mkt-video", quando: "Sob demanda: Minha mesa do marketing, com a transcrição do vídeo",
+    faz: "Faz a decupagem com os cortes, as legendas (.srt), os textos na tela e a legenda do post. O corte do arquivo ainda é na mão (sem ffmpeg).", usa: ["Marketing e Provimento 205"]},
+  {id: "mel", nome: "Mel", papel: "Financeiro", depto: "financeiro", camisa: "#3E9B5B", pele: "#B07A55", cabelo: "#2B1B12", acc: "oculos", desligado: true,
+    arquivo: "ainda não existe", quando: "Ainda não ligado: depende da aprovação do Asaas",
+    faz: "Vai gerar cobrança, conferir pagamento e cuidar da nota fiscal quando o Asaas for aprovado e ligado.", usa: ["Asaas", "Fechamento financeiro"]},
   {id: "rui", nome: "Rui", papel: "Análise do Instagram", depto: "atendimento", camisa: "#5A6B8C", pele: "#F1C7A3", cabelo: "#4A3020", acc: "barba",
-    arquivo: ".claude/agents/marketing-analise.md (a ligar)", quando: "Toda segunda, 9h",
-    faz: "Lê os números do Instagram (seguidores, alcance, posts que mais renderam) e manda o resumo para os sócios no painel.", usa: ["Instagram (Meta)"]},
+    arquivo: "INTEGRACOES/instagram_integration.py + .claude/skills/mkt-instagram", quando: "Quando alguém abre os Números do Instagram e sob demanda (relatório)",
+    faz: "Lê seguidores, alcance e posts da @nogueiraetovani pela API da Meta e escreve o relatório, sem inventar número.", usa: ["Instagram (Meta)"]},
 ];
 const ROBOS = [
-  {id: "coletor", nome: "Coletor", cor: "#4C6FD8", depto: "gestao", arquivo: "automacoes/painel/coletar.py + gerar.py", quando: "Seg a sex, 7h30 e 13h",
-    faz: "Lê ADVBOX, DJEN, Asaas, Meta e Infinitum e monta o Painel do Gestor.", usa: ["ADVBOX", "DJEN", "Asaas", "Meta", "Infinitum"]},
-  {id: "vigia", nome: "Vigia", cor: "#17917A", depto: "juridico", arquivo: "automacoes/controladoria/intimacoes.py", quando: "A cada 2 horas",
-    faz: "Busca intimações novas no DJEN pelas OABs do escritório e entrega para o Bento classificar.", usa: ["DJEN", "OABs do escritório"]},
-  {id: "regua", nome: "Régua", cor: "#8A6CE0", depto: "financeiro", arquivo: "automacoes/financeiro/regua_cobranca.py", quando: "Todo dia, 9h",
-    faz: "Manda os lembretes de vencimento (10, 5 e 3 dias antes e no dia) pelo WhatsApp, com os avisos do Asaas desligados.", usa: ["Asaas", "Infinitum", "Mensageria"]},
-  {id: "nota", nome: "Nota", cor: "#E3B23C", depto: "financeiro", arquivo: "automacoes/financeiro/nota_fiscal.py", quando: "Quando cai um pagamento",
-    faz: "Emite a nota fiscal no Asaas antes ou depois do pagamento, conforme a regra de cada cliente.", usa: ["Asaas"]},
-  {id: "status", nome: "Status", cor: "#E0782E", depto: "atendimento", arquivo: "automacoes/atendimento/status_processo.py", quando: "Toda segunda, 10h",
-    faz: "Lê o andamento no ADVBOX e manda ao cliente, em linguagem simples, em que pé está o processo.", usa: ["ADVBOX", "Infinitum", "Mensageria"]},
-  {id: "arquivista", nome: "Arquivo", cor: "#D94F7A", depto: "atendimento", arquivo: "automacoes/drive/receptor_webhook.py", quando: "Quando o cliente manda documento",
-    faz: "Pega o documento que o cliente mandou no WhatsApp e guarda na pasta certa do Drive.", usa: ["Infinitum", "Drive"]},
-  {id: "relatorio", nome: "Caixa", cor: "#3FA7D6", depto: "financeiro", arquivo: "automacoes/financeiro/relatorio_diario.py", quando: "Todo dia, 18h",
-    faz: "Fecha o dia do financeiro: recebido, vencido e previsto, e manda para os sócios.", usa: ["Asaas"]},
-  {id: "backup", nome: "Backup", cor: "#8A94A6", depto: "gestao", arquivo: "automacoes/backup/backup_semanal.py", quando: "Domingo, 2h",
-    faz: "Copia banco, configurações e o Infinitum, cifra e guarda fora da VPS.", usa: ["VPS", "Drive"]},
+  {id: "vigia", nome: "Vigia", cor: "#17917A", depto: "juridico", arquivo: "SYNC/vigia_publicacoes.py", quando: "De hora em hora, das 7h às 21h",
+    faz: "Procura publicações e andamentos novos dos processos e abre card no Infinitum.", usa: ["DJEN", "SYNC"]},
+  {id: "triagem", nome: "Triagem", cor: "#8A6CE0", depto: "juridico", arquivo: "SYNC/controladoria_auto.py", quando: "A cada 30 min, das 7h às 20h30",
+    faz: "Passa cada publicação pendente pelo motor da controladoria e entrega para o Bento (ciência, prazo ou conferência humana).", usa: ["DJEN", "INFINITUM"]},
+  {id: "pecas", nome: "Peças", cor: "#4C6FD8", depto: "juridico", arquivo: "SYNC/controladoria_pecas.py", quando: "A cada 15 min, das 7h05 às 22h05",
+    faz: "Pega a peça mais urgente da fila e chama a Lia ou o Téo para redigir.", usa: ["DJEN", "Drive", "INFINITUM"]},
+  {id: "sync", nome: "Sync", cor: "#E0782E", depto: "gestao", arquivo: "SYNC/advbox_infinitum.py", quando: "Todo dia às 7h30",
+    faz: "Copia os processos e clientes do ADVBOX para o Infinitum durante a migração.", usa: ["ADVBOX", "INFINITUM"]},
+  {id: "capi", nome: "CAPI", cor: "#D94F7A", depto: "atendimento", arquivo: "SYNC/capi_infinitum.py", quando: "De hora em hora, das 7h17 às 23h17",
+    faz: "Manda ao Meta os eventos de conversão dos cards do Infinitum (lead, contrato) para os anúncios aprenderem.", usa: ["INFINITUM", "META"]},
 ];
 
-// tarefas: [onde, balao, segundos, linha do feed (opcional)]
-const TAREFAS = {
-  lia: [
-    c => { const k = c.cliente || pick(CLIENTES); return {titulo: c.titulo || `contestação de ${k}`, passos: [
-      ["porta:DJEN", "LENDO AUTOS", 4, `leu a intimação de ${k} no DJEN`], ["bib:0", "DNA ESCRITORIO", 2.5], ["bib:9", "TIMBRADO", 2.5],
-      ["mesa", "MINUTANDO", 9], ["revisao", "P/ REVISAO", 2.5, `deixou a minuta de ${k} na caixa de revisão do advogado`],
-      ["porta:ADVBOX", "ANDAMENTO", 2.5, `lançou no ADVBOX: minuta de ${k} pronta para revisão`]]}; },
-    c => { const k = c.cliente || pick(CLIENTES); return {titulo: `réplica de ${k}`, passos: [
-      ["porta:DJEN", "CONTESTACAO", 3.5, `leu a contestação de ${k}`], ["bib:0", "DNA ESCRITORIO", 3], ["mesa", "REPLICA", 8], ["revisao", "P/ REVISAO", 2.5, `entregou a réplica de ${k} para revisão`]]}; },
-  ],
-  teo: [
-    c => { const k = c.cliente || pick(CLIENTES); return {titulo: c.titulo || `recurso ordinário de ${k}`, passos: [
-      ["porta:DJEN", "SENTENCA", 3.5, `abriu a sentença de ${k} no DJEN`], ["bib:5", "RECURSOS", 3],
-      ["mesa", "RECORRENDO", 8], ["revisao", "RECURSO", 2.5, `entregou o recurso de ${k} para revisão`],
-      ["porta:ADVBOX", "ANDAMENTO", 2.5, `lançou no ADVBOX: recurso de ${k} pronto para revisão`]]}; },
-  ],
-  nina: [
-    c => { const k = c.cliente || pick(CLIENTES); return {titulo: `revisão da peça de ${k}`, passos: [
-      ["bib:1", "REVISAO", 3], ["mesa", "REVISANDO", 8],
-      ["revisao", "REVISADA", 2.5, `revisou a peça de ${k}: 3 ajustes, nenhum erro de prazo`]]}; },
-    c => { const k = c.cliente || pick(CLIENTES); return {titulo: `liquidação prévia de ${k}`, passos: [
-      ["porta:DRIVE", "HOLERITES", 3], ["mesa", "CALCULANDO", 8], ["revisao", "CALCULO", 2.5, `fez a liquidação prévia dos pedidos de ${k}`]]}; },
-  ],
-  bento: [
-    c => { const n = c.n || rndi(2, 6); const k = c.cliente; return {titulo: k ? `conferir o prazo de ${k}` : `${n} intimações do dia`, passos: [
-      ["porta:DJEN", "INTIMACOES", 4, k ? `abriu a intimação de ${k} no DJEN` : `baixou ${n} intimações do DJEN`], ["bib:2", "CONTROLADORIA", 2.5],
-      ["mesa", "PRAZOS", 7], ["porta:ADVBOX", "TAREFAS", 3.5, k ? `conferiu: prazo de ${k} vence em ${rndi(2, 9)} dias úteis, tarefa no ADVBOX` : `abriu ${n} tarefas com prazo no ADVBOX`]]}; },
-    () => { const k = pick(CLIENTES); return {titulo: `segredo de justiça: ${k}`, passos: [
-      ["porta:DJEN", "SIGILOSO", 3.5, `achou intimação em segredo de justiça de ${k}`], ["bib:2", "CONTROLADORIA", 2.5],
-      ["mesa", "PELO TEXTO", 5], ["porta:ADVBOX", "CONFERIR AUTOS", 3, `sugeriu o prazo de ${k} pelo texto da publicação e marcou para conferir nos autos`]]}; },
-  ],
-  clara: [
-    c => { const k = c.titulo || pick(["horas extras", "pensão alimentícia", "rescisão indireta", "dívida tributária"]); return {titulo: c.titulo || `roteiro sobre ${k}`, passos: [
-      ["porta:META", "O QUE RENDEU", 3], ["bib:4", "PROVIMENTO 205", 2.5], ["mesa", "ROTEIRO", 6],
-      ["revisao", "P/ APROVAR", 2.5, `deixou o roteiro e a legenda sobre ${k} para aprovação`]]}; },
-  ],
-  duda: [
-    () => { const k = pick(["vídeo do Dr. Wagner", "vídeo do Dr. Thiago", "corte do podcast"]); return {titulo: `edição: ${k}`, passos: [
-      ["porta:DRIVE", "GRAVACAO", 3, `pegou a gravação nova no Drive (${k})`], ["bib:4", "PROVIMENTO 205", 2], ["mesa", "EDITANDO", 8],
-      ["revisao", "VIDEO PRONTO", 2.5, `entregou o ${k} editado, com legenda e gancho, para aprovar`]]}; },
-  ],
-  mel: [
-    c => { const k = c.cliente || pick(CLIENTES); return {titulo: c.titulo || `cobrança de ${k}`, passos: [
-      ["porta:ASAAS", "CONSULTANDO", 3.5], ["bib:7", "FECHAMENTO", 2.5], ["mesa", "CONFERINDO", 6],
-      ["porta:ASAAS", "COBRANCA", 3, `gerou a cobrança de ${k} no Asaas`]]}; },
-  ],
-  rui: [
-    () => ({titulo: "números da semana no Instagram", passos: [
-      ["porta:META", "METRICAS", 4, "leu seguidores, alcance e os posts da semana no Instagram"], ["mesa", "ANALISANDO", 6],
-      ["revisao", "RELATORIO", 2.5, "deixou no painel o resumo do Instagram: o que cresceu e o que repetir"]]}),
-  ],
-  coletor: [() => ({titulo: "atualização do Painel do Gestor", passos: [
-    ["porta:ADVBOX", "PROCESSOS", 3], ["porta:DJEN", "PRAZOS", 3], ["porta:ASAAS", "FINANCEIRO", 2.5], ["porta:META", "ANUNCIOS", 2],
-    ["porta:INFINITUM", "LEADS", 2], ["rack", "GERANDO PAINEL", 4, "atualizou o Painel do Gestor com as 5 fontes"]]})],
-  vigia: [() => ({titulo: "ronda de intimações", passos: [["porta:DJEN", "DJEN", 4], ["rack", "CRUZANDO OAB", 3]]})],
-  regua: [() => { const n = rndi(3, 9); return {titulo: "régua de cobrança", passos: [["porta:ASAAS", "VENCIMENTOS", 3], ["rack", "REGRA 10/5/3/0", 2.5],
-    ["porta:INFINITUM", "LEMBRETES", 3, `mandou ${n} lembretes de vencimento pelo WhatsApp`]]}; }],
-  nota: [c => { const k = c.cliente || pick(CLIENTES); return {titulo: `nota fiscal de ${k}`, passos: [["porta:ASAAS", "PAGAMENTO", 2.5], ["rack", "REGRA DO CLIENTE", 2.5],
-    ["porta:ASAAS", "NF EMITIDA", 2.5, `emitiu a nota fiscal de ${k}`]]}; }],
-  status: [() => { const n = rndi(4, 14); return {titulo: "status semanal dos processos", passos: [["porta:ADVBOX", "ANDAMENTOS", 3.5], ["rack", "TRADUZINDO", 3],
-    ["porta:INFINITUM", "MENSAGENS", 3, `mandou o status do processo para ${n} clientes`]]}; }],
-  arquivista: [() => { const k = pick(CLIENTES); return {titulo: `documento de ${k}`, passos: [["porta:INFINITUM", "DOC RECEBIDO", 2.5],
-    ["porta:DRIVE", "ARQUIVADO", 3, `guardou o documento de ${k} na pasta do cliente no Drive`]]}; }],
-  relatorio: [() => ({titulo: "fechamento do dia", passos: [["porta:ASAAS", "EXTRATO", 3], ["rack", "FECHANDO DIA", 3.5, "mandou o fechamento do dia para os sócios"]]})],
-  backup: [() => ({titulo: "backup semanal", passos: [["rack", "COPIANDO", 4], ["porta:DRIVE", "GUARDADO", 3, "guardou o backup cifrado fora da VPS"]]})],
+// passos visuais de cada ator: [onde, balao, segundos]. O texto do feed vem do evento real.
+const ROTA_REAL = {
+  vigia: [["porta:DJEN", "DJEN", 4], ["rack", "CRUZANDO OAB", 3]],
+  triagem: [["porta:DJEN", "PUBLICACOES", 3], ["rack", "TRIAGEM", 3], ["porta:INFINITUM", "CARDS", 3]],
+  pecas: [["rack", "FILA DE PECAS", 3]],
+  sync: [["porta:ADVBOX", "ADVBOX", 3], ["rack", "CRUZANDO", 2.5], ["porta:INFINITUM", "INFINITUM", 3]],
+  capi: [["porta:INFINITUM", "CARDS", 3], ["porta:META", "PIXEL", 3]],
+  bento: [["porta:DJEN", "PUBLICACAO", 3], ["bib:2", "CONTROLADORIA", 2], ["mesa", "PRAZO", 4], ["porta:INFINITUM", "TAREFA", 3]],
+  lia: [["porta:DJEN", "AUTOS", 3], ["bib:0", "DNA ESCRITORIO", 2], ["mesa", "MINUTANDO", 6]],
+  teo: [["porta:DJEN", "SENTENCA", 3], ["bib:5", "RECURSOS", 2], ["mesa", "RECORRENDO", 6]],
+  nina: [["bib:1", "REVISAO", 2], ["mesa", "REVISANDO", 6]],
+  clara: [["bib:4", "PROVIMENTO 205", 2.5], ["mesa", "ROTEIRO", 6]],
+  duda: [["bib:4", "PROVIMENTO 205", 2], ["mesa", "EDITANDO", 6]],
+  rui: [["porta:META", "METRICAS", 4], ["mesa", "ANALISANDO", 4]],
 };
+function tarefaReal(a, titulo, revisao, loop) {
+  const passos = (ROTA_REAL[a.id] || [["mesa", "TRABALHANDO", 4]]).slice();
+  if (revisao) passos.push(["revisao", "P/ REVISAO", 2.5]);
+  return {titulo, passos, loop: !!loop};
+}
 
 // ======================================================== estado
 const ATORES = [];
 AGENTES.forEach((a, i) => ATORES.push({...a, tipo: "agente", i}));
 ROBOS.forEach((r, i) => ATORES.push({...r, tipo: "robo", i}));
 const ATOR = Object.fromEntries(ATORES.map(a => [a.id, a]));
-const FEITO = {juridico: 11, atendimento: 8, financeiro: 5, robos: 24};
-let feitoTotal = 48, vel = 1, pausado = false, sel = "a:lia", role = "gestor", deptos = null;
+const FEITO = {juridico: 0, atendimento: 0, financeiro: 0, robos: 0};
+let feitoTotal = 0, vel = 1, pausado = false, sel = "a:lia", role = "gestor", deptos = null;
 const pacotes = [], confete = [];
-let papeis = 4;
+let papeis = 0, REAL = null, NOME_USUARIO = "Dr. Wagner";
 
 // ======================================================== canvas
 const W = 480, H = 270;
@@ -635,7 +592,7 @@ function fundo() {
   R(322, 202, 10, 30, "#D8E3F0"); R(323, 196, 8, 8, "#8EC5FF");
   [[160, 202], [138, 70], [192, 70]].forEach(([x, y]) => { R(x, y + 10, 9, 9, "#8B5A3C"); R(x - 2, y, 5, 8, "#3E9B5B"); R(x + 4, y - 3, 5, 11, "#4DB36C"); R(x + 1, y + 3, 5, 8, "#2F7D48"); });
   R(342, 198, 134, 68, "#262B35"); R(344, 200, 130, 64, "#2E3440");
-  TXT("SERVIDOR (VPS)", 348, 260, "#9AA3B5", "l");
+  TXT("SERVIDOR DO ESCRITORIO", 348, 260, "#9AA3B5", "l");
   RACK.forEach(x => { R(x - 14, 202, 28, 46, "#161A22"); R(x - 12, 204, 24, 42, "#1F2530"); for (let y = 207; y < 244; y += 6) R(x - 10, y, 20, 4, "#2A313E"); });
   // caixa de revisao
   R(156, 120, 36, 4, "#A7794F"); R(156, 124, 36, 8, "#8A6040"); R(158, 132, 3, 8, "#5A3D2A"); R(187, 132, 3, 8, "#5A3D2A");
@@ -825,16 +782,13 @@ function chegou(a) {
 }
 
 // ======================================================== tarefas
-function acionar(a, origem, ctx = {}) {
-  const t = pick(TAREFAS[a.id])(ctx);
-  t.origem = origem;
+function acionar(a, t) {
+  if (a.desligado) return "desligado";
   if (a.tarefa) { if (a.fila.length < 2) a.fila.push(t); return "fila"; }
   comecar(a, t); return "ok";
 }
 function comecar(a, t) {
   a.tarefa = t; a.passo = -1; a.inicio = performance.now();
-  if (a.tipo === "robo") addFeed(a, `começou: ${t.titulo}`, t.origem === "painel" ? "pelo painel" : a.quando);
-  else addFeed(a, `começou: ${t.titulo}`, t.origem === "painel" ? "pedido pelo painel" : t.origem === "vigia" ? "chamado pelo Vigia" : "");
   proximo(a);
 }
 function proximo(a) {
@@ -844,19 +798,15 @@ function proximo(a) {
   const loc = local(a, p[0]);
   irPara(a, loc, () => {
     a.fazendo = {txt: p[1], resta: p[2], loc};
-    if (loc.tipo === "bib") DOCS[loc.ref].lido++;
     if (loc.tipo === "revisao") { papeis++; soltaConfete(a.x, a.y - 20); }
     if (loc.tipo === "porta") a.carga = PORTA[loc.ref].cor;
     if (p[3]) addFeed(a, p[3]);
   });
 }
 function concluir(a) {
-  a.feitos = (a.feitos || 0) + 1; feitoTotal++;
-  FEITO[a.tipo === "robo" ? "robos" : a.depto === "atendimento" ? "atendimento" : a.depto === "financeiro" ? "financeiro" : "juridico"]++;
-  a.ultima = a.tarefa.titulo; a.carga = null;
+  a.carga = null;
   const t = a.tarefa; a.tarefa = null; a.fazendo = null;
-  if (a.id === "vigia") { const n = rndi(2, 5); addFeed(a, `achou ${n} intimações novas e entregou para o Bento`); acionar(ATOR.bento, "vigia", {n}); }
-  else if (!t.passos.some(p => p[3])) addFeed(a, `terminou: ${t.titulo}`);
+  if (t.loop && a.ocupadoReal) return comecar(a, tarefaReal(a, a.ocupadoReal, false, true));
   if (a.fila.length) return comecar(a, a.fila.shift());
   irPara(a, casa(a), null);
 }
@@ -865,25 +815,9 @@ function concluir(a) {
 function soltaConfete(x, y) { if (REDUZ) return; for (let i = 0; i < 22; i++) confete.push({x, y, vx: (Math.random() - .5) * 2, vy: -Math.random() * 2.4 - .6, c: ["#74A2F0", "#EAB354", "#74C99F", "#B690EA", "#F07D70", "#46BDB4"][i % 6], v: 80}); }
 
 // ======================================================== loop
-ATORES.forEach(a => { const c = casa(a); Object.assign(a, {x: c.x, y: c.y, loc: c, alvo: c, rota: [], fila: [], tarefa: null, fazendo: null, pose: poseEm(a, c), feitos: rndi(1, 6), ultima: ""}); });
-// primeiro quadro ja com gente trabalhando
-function jaFazendo(a, passo) {
-  const t = pick(TAREFAS[a.id])({}); t.origem = "auto"; a.tarefa = t; a.passo = passo;
-  const p = t.passos[passo], loc = local(a, p[0]);
-  a.x = loc.x; a.y = loc.y; a.loc = loc; a.alvo = loc; a.pose = poseEm(a, loc); a.lendo = loc.tipo === "bib";
-  a.fazendo = {txt: p[1], resta: p[2] * (0.5 + Math.random() * .5), loc};
-  if (loc.tipo === "porta") a.carga = PORTA[loc.ref].cor;
-}
-jaFazendo(ATOR.lia, 3); jaFazendo(ATOR.bento, 2); jaFazendo(ATOR.mel, 0); jaFazendo(ATOR.coletor, 1); jaFazendo(ATOR.clara, 2); jaFazendo(ATOR.status, 1);
-
-let auto = 2.5;
-function automatico(dt) {
-  auto -= dt; if (auto > 0) return;
-  auto = 2.5 + Math.random() * 3.5;
-  if (ATORES.filter(a => a.tarefa).length >= 7) return;
-  const livres = ATORES.filter(a => !a.tarefa && a.id !== "bento" && a.id !== "backup");
-  if (livres.length) acionar(pick(livres), "auto");
-}
+ATORES.forEach(a => { const c = casa(a); Object.assign(a, {x: c.x, y: c.y, loc: c, alvo: c, rota: [], fila: [], tarefa: null, fazendo: null, pose: poseEm(a, c), feitos: 0, ultima: "", ocupadoReal: null}); });
+// sem sorteio: quem se move e quem tem registro real (ver carregarReal)
+function automatico() {}
 function atualizar(dt) {
   automatico(dt);
   const v = 46 * dt;
@@ -950,8 +884,8 @@ requestAnimationFrame(quadro);
 
 // ======================================================== interface: feed, numeros, lista, ficha
 const FEED = [];
-function addFeed(a, texto, orig) {
-  FEED.unshift({h: hora(), cor: a.tipo === "robo" ? a.cor : a.camisa, nome: a.nome, texto, orig: orig || "", depto: a.depto});
+function addFeed(a, texto, orig, h) {
+  FEED.unshift({h: h || hora(), cor: a.tipo === "robo" ? a.cor : a.camisa, nome: a.nome, texto, orig: orig || "", depto: a.depto});
   if (FEED.length > 60) FEED.pop();
   feedSujo = true;
 }
@@ -960,22 +894,21 @@ function desenharFeed() {
   if (!feedSujo) return; feedSujo = false;
   const its = FEED.filter(f => !deptos || deptos.includes(f.depto)).slice(0, 40);
   $("#feed").innerHTML = its.map(f => `<li><span class="q" style="background:${f.cor}"></span><span><b>${esc(f.nome)}</b> ${esc(f.texto)}${f.orig ? `<span class="orig">${esc(f.orig)}</span>` : ""}</span><time>${esc(f.h)}</time></li>`).join("")
-    || `<li><span></span><span class="nota">Ainda nada por aqui. Os agentes começam em instantes.</span><span></span></li>`;
+    || `<li><span></span><span class="nota">${REAL ? "Nenhum registro nas últimas 48 horas." : "Lendo o registro dos robôs e agentes…"}</span><span></span></li>`;
 }
-[["Vigia", "achou 3 intimações novas e entregou para o Bento", "#17917A", "juridico"], ["Coletor", "começou: atualização do Painel do Gestor", "#4C6FD8", "gestao"],
- ["Clara", "deixou o roteiro sobre horas extras para aprovação", "#D9577B", "atendimento"], ["Mel", "começou: cobrança de Clínica Vida Plena", "#3E9B5B", "financeiro"]]
-  .forEach(([nome, texto, cor, depto]) => FEED.push({h: hora(), cor, nome, texto, orig: "", depto}));
-
 function statusDe(a) {
+  if (a.desligado) return ["Ainda não ligado", ""];
+  if (a.tipo === "robo" && REAL && !(REAL.robos[a.id] || {}).instalado) return ["Não roda neste computador", ""];
+  if (a.ocupadoReal) return [a.tipo === "robo" ? "Rodando agora" : "Trabalhando agora", "on"];
   if (a.fazendo) return [a.tipo === "robo" ? `Rodando: ${a.fazendo.txt.toLowerCase()}` : `Trabalhando: ${a.fazendo.txt.toLowerCase()}`, "on"];
   if (a.tarefa) return ["A caminho", "mov"];
   return [a.tipo === "robo" ? "Na base, recarregando" : "Descansando", ""];
 }
 function numeros() {
   const ag = ATORES.filter(a => a.tipo === "agente" && visivel(a)), rb = ATORES.filter(a => a.tipo === "robo" && visivel(a));
-  $("#c-trab").textContent = ag.filter(a => a.tarefa).length;
-  $("#c-desc").textContent = ag.filter(a => !a.tarefa).length;
-  $("#c-robos").textContent = `${rb.filter(a => a.tarefa).length}/${rb.length}`;
+  $("#c-trab").textContent = ag.filter(a => a.ocupadoReal).length;
+  $("#c-desc").textContent = ag.filter(a => !a.ocupadoReal && !a.desligado).length;
+  $("#c-robos").textContent = `${rb.filter(a => a.ocupadoReal).length}/${rb.length}`;
   $("#c-feito").textContent = feitoTotal;
 }
 // retratos em pixel
@@ -998,7 +931,7 @@ function itensDaAba() {
   if (aba === "agentes") return AGENTES.filter(visivel).map(a => ({k: "a:" + a.id, nome: a.nome, sub: `${a.papel} · ${DEPTO_NOME[a.depto]}`, ator: ATOR[a.id]}));
   if (aba === "robos") return ROBOS.filter(visivel).map(r => ({k: "r:" + r.id, nome: r.nome, sub: r.quando, ator: ATOR[r.id]}));
   if (aba === "skills") return SKILLS.filter(s => !deptos || s.quem.some(q => visivel(ATOR[q]))).map((s, i) => ({k: "s:" + SKILLS.indexOf(s), nome: s.nome, sub: "Usada por " + s.quem.map(q => ATOR[q].nome).join(", "), ico: IC.skill}));
-  return DOCS.map((d, i) => ({k: "d:" + i, nome: d.nome, sub: `Lido ${d.lido} vezes hoje`, ico: IC.doc, cor: d.cor}));
+  return DOCS.map((d, i) => ({k: "d:" + i, nome: d.nome, sub: d.arquivo, ico: IC.doc, cor: d.cor}));
 }
 function desenharLista() {
   const el = $("#lista"); el.innerHTML = "";
@@ -1019,7 +952,7 @@ function atualizarStatusLista() {
     const a = ATOR[s.dataset.st.slice(2)]; const [txt, cls] = statusDe(a);
     s.className = "st " + cls; s.textContent = txt;
   });
-  document.querySelectorAll("#lista [data-sub]").forEach(s => { const [tp, i] = s.dataset.sub.split(":"); if (tp === "d") s.textContent = `Lido ${DOCS[+i].lido} vezes hoje`; });
+
 }
 function selecionar(k, rolar) {
   sel = k;
@@ -1050,9 +983,9 @@ function desenharFicha() {
         <dt>Usa</dt><dd class="tags">${a.usa.map(u => `<span class="chip">${esc(u)}</span>`).join("")}</dd>
         <dt>Hoje</dt><dd id="f-hoje"></dd>
       </dl>
-      <div class="acoes"><button class="btn" id="f-acionar">Acionar agora</button><span class="nota" style="align-self:center">Simulação: ${a.tipo === "robo" ? "roda fora da agenda" : "manda uma tarefa de exemplo"}</span></div>`;
+      ${fichaAcao(a)}`;
     $("#f-ret").appendChild(retrato(a, 56));
-    $("#f-acionar").onclick = () => { const r = acionar(a, "painel"); toast(r === "fila" ? `${a.nome} já está ocupado. A tarefa entrou na fila.` : `${a.nome} começou.`, null); };
+    const fa = $("#f-acionar"); if (fa) fa.onclick = () => abrir(fa.dataset.v);
     fichaViva();
   } else if (tp === "s") {
     const s = SKILLS[+id];
@@ -1064,7 +997,6 @@ function desenharFicha() {
     const quem = AGENTES.filter(a => a.usa.some(u => d.nome.startsWith(u) || u === d.nome));
     el.innerHTML = `<div class="cab"><span class="ico" style="color:${d.cor}">${IC.doc}</span><div><h3>${esc(d.nome)}</h3><div class="tags"><span class="chip">Documento (.md) na estante</span></div></div></div>
       <dl><dt>O que é</dt><dd>${esc(d.faz)}</dd><dt>No back-end</dt><dd><code>${esc(d.arquivo)}</code></dd>
-      <dt>Hoje</dt><dd id="f-lido">Lido ${d.lido} vezes</dd>
       ${quem.length ? `<dt>Quem lê</dt><dd class="tags">${quem.map(a => `<button class="chip" data-sel="a:${a.id}">${esc(a.nome)}</button>`).join("")}</dd>` : ""}</dl>`;
   }
   el.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => selecionar(b.dataset.sel, true));
@@ -1076,7 +1008,7 @@ function fichaViva() {
     const [txt, cls] = statusDe(a); st.className = "st " + cls;
     st.textContent = a.tarefa ? `${txt} (${a.tarefa.titulo})` : txt;
     $("#f-hoje").textContent = `${a.feitos} tarefa${a.feitos === 1 ? "" : "s"} concluída${a.feitos === 1 ? "" : "s"}${a.ultima ? ". Última: " + a.ultima : ""}${a.fila.length ? `. Na fila: ${a.fila.length}` : ""}`;
-  } else if (tp === "d") { const l = $("#f-lido"); if (l) l.textContent = `Lido ${DOCS[+id].lido} vezes`; }
+  }
 }
 
 // clique e dica no canvas
@@ -1135,8 +1067,10 @@ function abrir(v) {
   if (!$("#v-outra").hidden) $("#outra-t").textContent = (MENU[role].find(m => m[0] === v) || [, "Tela"])[1];
   desenharMenu();
   if (v === "agentes") { fundoS = 0; feedSujo = true; desenharLista(); desenharFicha(); }
-  if (v === "inicio") desenharInicio();
+  if (v === "inicio") { desenharInicio(); carregarInicio(); }
   if (v === "marketing") desenharInstagram();
+  if (v === "mesa-jur") carregarMesaJur();
+  if (v === "mesa-mkt") desenharPedidos();
   scrollTo({top: 0});
 }
 function trocarPapel(r) {
@@ -1187,58 +1121,157 @@ function desenharInstagram() {
 
 function desenharInicio() {
   const h = new Date().getHours();
-  $("#ini-ola").textContent = `${h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"}, Dr. Wagner.`;
-  const ocup = ATORES.filter(a => a.tarefa);
-  $("#ini-agora").innerHTML = ocup.slice(0, 8).map(a => `<li><span class="q" style="background:${a.tipo === "robo" ? a.cor : a.camisa}"></span><span><b>${esc(a.nome)}</b> ${esc(a.tarefa.titulo)}</span></li>`).join("")
-    || `<li class="nota">Todos descansando agora.</li>`;
+  $("#ini-ola").textContent = `${h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"}, ${NOME_USUARIO}.`;
+  const ocup = ATORES.filter(a => a.ocupadoReal);
+  $("#ini-agora").innerHTML = ocup.slice(0, 8).map(a => `<li><span class="q" style="background:${a.tipo === "robo" ? a.cor : a.camisa}"></span><span><b>${esc(a.nome)}</b> ${esc(a.ocupadoReal)}</span></li>`).join("")
+    || `<li class="nota">${REAL ? "Ninguém trabalhando neste minuto." : "Lendo…"}${REAL && REAL.eventos.length ? " Último registro: " + esc(REAL.eventos[REAL.eventos.length - 1].hora) + " · " + esc((ATOR[REAL.eventos[REAL.eventos.length - 1].ator] || {}).nome || "") + " " + esc(REAL.eventos[REAL.eventos.length - 1].texto) : ""}</li>`;
+}
+let iniLido = 0;
+function carregarInicio() {
+  if (Date.now() - iniLido < 60000) return; iniLido = Date.now();
+  api("/api/controladoria/painel").then(d => {
+    const r = d.resumo || {};
+    const v = (id, x) => { $(id).textContent = x == null ? "—" : x; };
+    v("#ini-fatais", r.fatais_proximos); v("#ini-sem-card", r.novas_sem_card); v("#ini-atrasados", r.atrasados); v("#ini-segredo", r.segredo);
+    if (d.infinitum && d.infinitum.atualizando && !d.infinitum.carregado) { iniLido = Date.now() - 45000; }
+  }).catch(() => { ["#ini-fatais", "#ini-sem-card", "#ini-atrasados", "#ini-segredo"].forEach(id => { $(id).textContent = "—"; }); });
 }
 
-// mesas dos usuarios
-const CASOS_JUR = [
-  {cliente: "Transportes Serra Azul", proc: "1000123-45.2026.5.02.0040", ato: "Intimação para se manifestar sobre o laudo pericial", prazo: ["crit", "vence em 2 dias"], peca: "lia", titulo: "manifestação sobre o laudo de Transportes Serra Azul"},
-  {cliente: "Maria do Socorro Lima", proc: "1004589-12.2026.5.02.0003", ato: "Sentença publicada, cabe recurso ordinário", prazo: ["warn", "vence em 5 dias"], peca: "teo", titulo: "recurso ordinário de Maria do Socorro Lima"},
-  {cliente: "Processo de família", proc: "1012345-67.2026.8.26.0100", ato: "Segredo de justiça: prazo sugerido pelo texto da publicação, conferir nos autos", prazo: ["warn", "conferir nos autos"], peca: "lia", titulo: "manifestação no processo de família"},
-  {cliente: "João Batista Rocha", proc: "1001234-55.2025.5.02.0051", ato: "Processo parado há 94 dias", prazo: ["ok", "sem prazo"], peca: "lia", titulo: "petição de impulso oficial de João Batista Rocha"},
-];
-const CASOS_MKT = [
-  {tema: "Rescisão indireta: quando o empregado pode sair e receber tudo", area: "Trabalhista · vídeo curto", prazo: ["warn", "publicar quinta"]},
-  {tema: "Pensão alimentícia: o que muda quando a renda cai", area: "Família · carrossel", prazo: ["ok", "na pauta"]},
-  {tema: "Dívida com a Receita: transação tributária", area: "Tributário · vídeo do Dr. Thiago", prazo: ["crit", "gravação chegou"]},
-];
-const CASOS_FIN = [
-  {cliente: "Clínica Vida Plena", desc: "Assessoria mensal · R$ 3.500,00", prazo: ["warn", "vence em 3 dias"]},
-  {cliente: "Transportes Serra Azul", desc: "Parcela 4 de 10 · R$ 1.200,00", prazo: ["crit", "vencida há 6 dias"]},
-  {cliente: "Agro Bacuri ME", desc: "Honorários de êxito · R$ 9.800,00", prazo: ["ok", "pago hoje"]},
-];
-function pedir(id, ctx, msg) {
-  const a = ATOR[id]; const r = acionar(a, "painel", ctx);
-  selecionar((a.tipo === "robo" ? "r:" : "a:") + a.id);
-  toast(r === "fila" ? `${a.nome} está ocupado. Seu pedido entrou na fila dele.` : msg, a);
+// mesas dos usuarios (reais)
+function fichaAcao(a) {
+  if (a.tipo === "robo") {
+    const r = REAL && REAL.robos[a.id];
+    const info = !r ? "" : !r.instalado ? "Esta rotina não está instalada neste computador: roda no computador do Thiago."
+      : `Última execução: ${r.ultima ? fmtDH(r.ultima) : "—"} · próxima: ${r.proxima ? fmtDH(r.proxima) : "—"}`;
+    return `<p class="nota" style="margin:10px 0 0">${esc(info)} Roda sozinho pelo Agendador do Windows; não tem botão aqui para não rodar em dobro.</p>`;
+  }
+  if (a.desligado) return `<p class="nota" style="margin:10px 0 0">Ainda não ligado. Não faz nada até o Asaas ser aprovado e conectado.</p>`;
+  const v = ["clara", "duda", "rui"].includes(a.id) ? "mesa-mkt" : "mesa-jur";
+  if (a.id === "bento") return `<p class="nota" style="margin:10px 0 0">Trabalha sozinho a cada rodada da Triagem. A análise de cada prazo está na Minha mesa do jurídico.</p><div class="acoes"><button class="btn sec" id="f-acionar" data-v="mesa-jur">Ver as publicações</button></div>`;
+  return `<div class="acoes"><button class="btn" id="f-acionar" data-v="${v}">Pedir trabalho</button><span class="nota" style="align-self:center">Abre a Minha mesa ${v === "mesa-mkt" ? "do marketing" : "do jurídico"}</span></div>`;
 }
-$("#mesa-jur").innerHTML = CASOS_JUR.map((c, i) => `<div class="card caso"><div><b>${esc(c.cliente)}</b><div class="d"><code>${esc(c.proc)}</code> · ${esc(c.ato)}</div></div><span class="prazo ${c.prazo[0]}">${esc(c.prazo[1])}</span>
-  <div class="acoes"><button class="btn" data-j="peca" data-i="${i}">Produzir peça</button><button class="btn sec" data-j="prazo" data-i="${i}">Conferir prazo</button><button class="btn sec" data-j="cliente" data-i="${i}">Atualizar cliente</button></div></div>`).join("");
-$("#mesa-jur").querySelectorAll("button").forEach(b => b.onclick = () => {
-  const c = CASOS_JUR[+b.dataset.i];
-  if (b.dataset.j === "peca") pedir(c.peca, {cliente: c.cliente, titulo: c.titulo}, `${ATOR[c.peca].nome} começou: ${c.titulo}. Segue o POP e lança o andamento no ADVBOX.`);
-  if (b.dataset.j === "prazo") pedir("bento", {cliente: c.cliente}, `Bento vai conferir o prazo de ${c.cliente} nos autos e abrir a tarefa no ADVBOX.`);
-  if (b.dataset.j === "cliente") pedir("clara", {cliente: c.cliente, titulo: `status do processo para ${c.cliente}`}, `Clara vai mandar o status do processo para ${c.cliente} pelo Infinitum.`);
-});
-$("#mesa-mkt").innerHTML = CASOS_MKT.map((c, i) => `<div class="card caso"><div><b>${esc(c.tema)}</b><div class="d">${esc(c.area)}</div></div><span class="prazo ${c.prazo[0]}">${esc(c.prazo[1])}</span>
-  <div class="acoes"><button class="btn" data-m="roteiro" data-i="${i}">Escrever roteiro</button><button class="btn sec" data-m="video" data-i="${i}">Editar vídeo</button><button class="btn sec" data-m="numeros" data-i="${i}">Ver números</button></div></div>`).join("");
-$("#mesa-mkt").querySelectorAll("button").forEach(b => b.onclick = () => {
-  const c = CASOS_MKT[+b.dataset.i];
-  if (b.dataset.m === "roteiro") pedir("clara", {titulo: c.tema}, `Clara vai escrever o roteiro e a legenda de: ${c.tema}.`);
-  if (b.dataset.m === "video") pedir("duda", {}, `Duda vai editar o vídeo: ${c.tema}.`);
-  if (b.dataset.m === "numeros") abrir("marketing");
-});
-$("#mesa-fin").innerHTML = CASOS_FIN.map((c, i) => `<div class="card caso"><div><b>${esc(c.cliente)}</b><div class="d">${esc(c.desc)}</div></div><span class="prazo ${c.prazo[0]}">${esc(c.prazo[1])}</span>
-  <div class="acoes"><button class="btn" data-f="cobranca" data-i="${i}">Gerar cobrança</button><button class="btn sec" data-f="lembrete" data-i="${i}">Disparar lembrete</button><button class="btn sec" data-f="nf" data-i="${i}">Emitir nota</button></div></div>`).join("");
-$("#mesa-fin").querySelectorAll("button").forEach(b => b.onclick = () => {
-  const c = CASOS_FIN[+b.dataset.i];
-  if (b.dataset.f === "cobranca") pedir("mel", {cliente: c.cliente, titulo: `cobrança de ${c.cliente}`}, `Mel vai gerar a cobrança de ${c.cliente} no Asaas.`);
-  if (b.dataset.f === "lembrete") pedir("regua", {}, `A Régua saiu para mandar os lembretes de vencimento.`);
-  if (b.dataset.f === "nf") pedir("nota", {cliente: c.cliente}, `O robô Nota vai emitir a nota fiscal de ${c.cliente}.`);
-});
+const fmtDH = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}); };
+const fmtD = s => s ? String(s).slice(8, 10) + "/" + String(s).slice(5, 7) : "—";
+const ST_PECA = {fila: ["warn", "peça na fila"], escrevendo: ["warn", "redigindo agora"], pronta: ["ok", "peça pronta p/ revisão"], sem_peca: ["ok", "sem peça (parecer no card)"], falhou: ["crit", "peça falhou"]};
+const ST_PED = {fila: "na fila", rodando: "trabalhando agora", pronto: "pronto para aprovação", falhou: "não terminou"};
+let MESA_JUR = null;
+function carregarMesaJur() {
+  const el = $("#mesa-jur");
+  if (!MESA_JUR) el.innerHTML = `<div class="card"><p class="nota" style="margin:0">Lendo as publicações pendentes…</p></div>`;
+  api("/api/painel-gestor/mesa-juridico").then(d => { MESA_JUR = d; desenharMesaJur(); })
+    .catch(e => { el.innerHTML = `<div class="card"><p class="nota" style="margin:0">Não consegui ler as publicações: ${esc(e.message)}</p></div>`; });
+}
+function desenharMesaJur() {
+  const d = MESA_JUR, el = $("#mesa-jur"), hoje = new Date().toISOString().slice(0, 10);
+  let h = `<div class="card"><b>Pedir revisão de uma peça (Nina)</b><div class="nota">Caminho do .docx neste computador. A Nina devolve o parecer com STATUS e não mexe na peça.</div>
+    <div class="form-pedido"><input class="larga" id="rev-arq" placeholder="Ex.: Y:\\...\\CLIENTE - 2026 12 07 - Recurso Ordinário.docx"><button class="btn" id="rev-pedir">Pedir revisão</button></div></div>`;
+  if (!d.producao_nesta_maquina) h += `<div class="card"><p class="nota" style="margin:0"><b>Produção de peças:</b> a rotina que redige roda no computador do Thiago. Para pedir uma peça, use o Painel do Gestor de lá; aqui dá para ver a análise do prazo.</p></div>`;
+  if (!d.itens.length) h += `<div class="card"><p class="nota" style="margin:0">Nenhuma publicação pendente com prazo ou peça neste momento (ou o cache do SYNC ainda não carregou nesta máquina).</p></div>`;
+  h += d.itens.map((c, i) => {
+    const venc = c.fatal_interno || c.vencimento;
+    const pz = c.segredo ? ["warn", "segredo: conferir nos autos"] : !venc ? ["ok", "sem prazo calculado"] : venc < hoje ? ["crit", "venceu " + fmtD(venc)] : venc === hoje ? ["crit", "fatal interno hoje"] : ["warn", "fatal interno " + fmtD(venc)];
+    const pc = c.peca && ST_PECA[c.peca.status];
+    const podePeca = c.skill && d.producao_nesta_maquina && !c.peca && !(c.segredo && c.segredo.sem_acesso);
+    return `<div class="card caso"><div><b>${esc(c.ato || "Publicação")}</b><div class="d"><code>${esc(c.processo)}</code> · ${esc(c.tribunal || "")} · publicada ${fmtD(c.data)}${c.cliente ? " · " + esc(c.cliente) : ""}</div></div>
+      <span class="prazo ${(pc || pz)[0]}">${esc((pc || pz)[1])}</span>
+      <div class="acoes">${c.skill ? `<button class="btn" data-j="peca" data-i="${i}" ${podePeca ? "" : "disabled"}>Produzir peça (${esc(ATOR[c.agente].nome)})</button>` : ""}<button class="btn sec" data-j="prazo" data-i="${i}">Ver análise do prazo</button>
+      ${c.segredo && c.segredo.link ? `<a class="btn sec" href="${esc(c.segredo.link)}" target="_blank" rel="noopener">Abrir no tribunal</a>` : ""}</div>
+      <div class="det" id="det-${i}" hidden></div></div>`;
+  }).join("");
+  el.innerHTML = h;
+  $("#rev-pedir").onclick = () => pedirSkill("revisao", {arquivo: $("#rev-arq").value});
+  el.querySelectorAll("button[data-j]").forEach(b => b.onclick = () => {
+    const c = d.itens[+b.dataset.i];
+    if (b.dataset.j === "prazo") {
+      const det = $("#det-" + b.dataset.i); det.hidden = !det.hidden;
+      det.innerHTML = `Vencimento: <b>${fmtD(c.vencimento)}</b> · fatal interno: <b>${fmtD(c.fatal_interno)}</b>${c.dias ? ` · ${esc(c.dias)} dias (${esc(c.contagem || "")})` : ""}${c.skill ? ` · peça: <code>${esc(c.skill)}</code>` : ""}
+        ${c.avisos.length ? `<ul>${c.avisos.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<div>Análise do motor: conferir antes de usar.</div>`;
+    }
+    if (b.dataset.j === "peca") {
+      b.disabled = true;
+      api("/api/painel-gestor/peca", {method: "POST", body: JSON.stringify({intimacao_id: c.id})})
+        .then(r => { toast(r.ja_estava ? `Esta peça já estava na fila (situação: ${r.status}).` : `Peça na fila. A rotina de peças chama ${ATOR[c.agente].nome} na próxima rodada (a cada 15 min).`, ATOR.pecas); carregarMesaJur(); carregarReal(); })
+        .catch(e => { b.disabled = false; toast(e.message); });
+    }
+  });
+}
+function pedirSkill(tipo, entrada) {
+  api("/api/painel-gestor/pedidos", {method: "POST", body: JSON.stringify({tipo, entrada})})
+    .then(r => { const a = ATOR[r.agente]; toast(`${a.nome} recebeu o pedido: ${r.titulo}. O resultado sai como arquivo para aprovação.`, a); carregarReal(); })
+    .catch(e => toast(e.message));
+}
+$("#mesa-mkt").innerHTML = `
+  <div class="card"><b>Roteiro, legenda ou carrossel (Clara)</b>
+    <div class="form-pedido"><input class="larga" id="mk-tema" placeholder="Tema. Ex.: rescisão indireta: quando o empregado pode sair">
+      <select id="mk-formato"><option>Reels (vídeo curto) + legenda</option><option>Carrossel + legenda</option><option>Stories</option><option>Só a legenda</option></select>
+      <select id="mk-area"><option>Trabalhista</option><option>Família</option><option>Cível</option><option>Tributário</option><option>Previdenciário</option></select>
+      <button class="btn" id="mk-roteiro">Pedir roteiro</button></div></div>
+  <div class="card"><b>Pauta de conteúdo (Clara)</b>
+    <div class="form-pedido"><input id="mk-periodo" placeholder="Período. Ex.: janeiro de 2027"><button class="btn" id="mk-pauta">Montar pauta</button></div></div>
+  <div class="card"><b>Edição de vídeo (Duda)</b><div class="nota">Caminho da transcrição com tempos (.srt ou .txt do Caption/CapCut) neste computador. Sai a decupagem, as legendas e a legenda do post; o corte do arquivo ainda é na mão.</div>
+    <div class="form-pedido"><input class="larga" id="mk-video" placeholder="Ex.: X:\\Marketing\\videos\\gravacao.srt"><input id="mk-vtema" placeholder="Tema do vídeo"><button class="btn" id="mk-pvideo">Pedir edição</button></div></div>
+  <div class="card"><b>Relatório do Instagram (Rui)</b><div class="nota">Lê os números da @nogueiraetovani e escreve o que funcionou e o que testar. Os números da hora estão em Números do Instagram.</div>
+    <div class="form-pedido"><select id="mk-dias"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select><button class="btn" id="mk-insta">Pedir relatório</button><button class="btn sec" id="mk-ver">Ver números agora</button></div></div>
+  <div class="card"><b>Pedidos recentes</b><ul class="pedidos" id="mk-pedidos"></ul></div>`;
+$("#mk-roteiro").onclick = () => pedirSkill("roteiro", {tema: $("#mk-tema").value, formato: $("#mk-formato").value, area: $("#mk-area").value});
+$("#mk-pauta").onclick = () => pedirSkill("pauta", {periodo: $("#mk-periodo").value});
+$("#mk-pvideo").onclick = () => pedirSkill("video", {arquivo: $("#mk-video").value, tema: $("#mk-vtema").value});
+$("#mk-insta").onclick = () => pedirSkill("instagram", {dias: $("#mk-dias").value});
+$("#mk-ver").onclick = () => abrir("marketing");
+function desenharPedidos() {
+  const el = $("#mk-pedidos"); if (!el) return;
+  const ps = (REAL && REAL.pedidos) || [];
+  el.innerHTML = ps.map(p => `<li><b>${esc((ATOR[p.agente] || {}).nome || p.agente)}</b> · ${esc(p.titulo)} · <span class="prazo ${p.status === "pronto" ? "ok" : p.status === "falhou" ? "crit" : "warn"}">${esc(ST_PED[p.status] || p.status)}</span>
+    ${p.arquivo ? `<div>Arquivo: <code>${esc(p.arquivo)}</code></div>` : ""}${p.resumo && p.status === "pronto" ? `<div class="nota">${esc(p.resumo)}</div>` : ""}${p.erro ? `<div class="nota">${esc(p.erro)}</div>` : ""}</li>`).join("")
+    || `<li class="nota">Nenhum pedido ainda.</li>`;
+}
+$("#mesa-fin").innerHTML = `<div class="card"><p class="nota" style="margin:0"><b>O financeiro ainda não está ligado.</b> A integração com o Asaas (cobrança, lembrete e nota fiscal) depende da aprovação da proposta de 07/12/2026. Até lá, este painel não gera cobrança nem manda mensagem.</p></div>`;
+
+// ======================================================== dados reais
+let TOKEN = "";
+try { TOKEN = localStorage.getItem("esc_token") || ""; } catch (e) {}
+if (!TOKEN) location.href = "/login";
+function api(path, opt = {}) {
+  return fetch(path, {...opt, headers: {Authorization: "Bearer " + TOKEN, "Content-Type": "application/json"}}).then(async r => {
+    if (r.status === 401) { try { localStorage.removeItem("esc_token"); } catch (e) {} location.href = "/login"; throw new Error("sessão expirada"); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
+    return j;
+  });
+}
+api("/api/auth/me").then(u => { if (u && u.nome) { NOME_USUARIO = u.nome.split(" ")[0]; QUEM.gestor[0] = u.nome; if (role === "gestor") desenharMenu(); } }).catch(() => {});
+let primeiraLeitura = true;
+const VISTO = new Set();
+function carregarReal() {
+  return api("/api/painel-gestor/estado").then(d => {
+    REAL = d;
+    const novos = d.eventos.filter(e => !VISTO.has(e.id));
+    novos.forEach(e => {
+      VISTO.add(e.id);
+      const a = ATOR[e.ator]; if (!a) return;
+      addFeed(a, e.texto, e.origem || "", e.hora);
+      if (!primeiraLeitura) acionar(a, tarefaReal(a, e.texto, e.revisao));
+    });
+    FEITO.juridico = FEITO.atendimento = FEITO.financeiro = FEITO.robos = 0; feitoTotal = 0;
+    ATORES.forEach(a => {
+      a.feitos = d.hoje[a.id] || 0; a.ultima = d.ultima[a.id] || "";
+      feitoTotal += a.feitos;
+      FEITO[a.tipo === "robo" ? "robos" : a.depto === "atendimento" ? "atendimento" : a.depto === "financeiro" ? "financeiro" : "juridico"] += a.feitos;
+      const r = d.robos[a.id];
+      a.ocupadoReal = a.tipo === "robo" ? (r && r.rodando ? "rodando agora" : null) : (d.ocupados[a.id] || null);
+      if (a.ocupadoReal && !a.tarefa) comecar(a, tarefaReal(a, a.ocupadoReal, false, true));
+    });
+    papeis = Math.min(9, d.eventos.filter(e => e.revisao).length);
+    const av = $("#aviso-maquina");
+    av.hidden = d.rotinas_nesta_maquina;
+    av.textContent = "Este computador não roda as rotinas (Vigia, Triagem, Peças, Sync, CAPI): o movimento delas aparece no Painel do Gestor do computador do Thiago. Aqui aparecem os pedidos feitos nesta máquina e a leitura do Instagram.";
+    primeiraLeitura = false; feedSujo = true;
+    desenharPedidos();
+    if (!$("#v-mesa-jur").hidden && MESA_JUR) carregarMesaJur();
+  }).catch(e => { $("#selo-real").textContent = "Sem conexão com o servidor"; console.warn(e); });
+}
+carregarReal();
+setInterval(carregarReal, 20000);
 
 let toastT = 0;
 function toast(msg, a) {

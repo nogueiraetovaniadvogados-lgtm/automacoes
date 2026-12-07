@@ -118,6 +118,7 @@ MODULOS = [
     ('clientes', 'Busca de clientes'),
     ('email_leitura', 'Leitura diaria de e-mail'),
     ('prazo_audio', 'Prazo por audio'),
+    ('painel_gestor', 'Painel do Gestor ao vivo'),
     ('portal_resultado', 'Resultado do Portal'),
 ]
 
