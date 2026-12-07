@@ -657,6 +657,9 @@ def _analise(m, acao, motivo):
     linhas = ['CONTROLADORIA AUTOMÁTICA (%s): %s' % (datetime.now().strftime('%d/%m/%Y %H:%M'), _ROTULO_ACAO.get(acao, acao))]
     if acao == 'HUMANO':
         linhas.append('Por que não decidiu: %s' % motivo)
+    if m.get('segredo'):
+        # segredo de justica (Dr. Wagner, 07/12/2026)
+        linhas.append(m['segredo']['aviso'])
     linhas.append('Ato lido: %s | prazo de quem: %s | confiança %s' % (m.get('ato') or '?', m.get('titularidade') or '?',
                                                                     m.get('confianca')))
     if m.get('vencimento') and acao == 'CONCLUIR':
@@ -688,8 +691,9 @@ def _analise(m, acao, motivo):
     if m.get('contato_cliente') and acao != 'CONCLUIR':
         linhas.append('TAREFA ADMINISTRATIVA (card em "2. Em Análise / Em solicitação de documentos" até o cliente '
                       'mandar; só depois vai para a Elaboração): %s' % m['contato_cliente']['pedir'])
-    if m.get('avisos'):
-        linhas.append('Avisos: %s' % '; '.join(m['avisos'][:6]))
+    avisos = [a for a in (m.get('avisos') or []) if a != (m.get('segredo') or {}).get('aviso')]
+    if avisos:
+        linhas.append('Avisos: %s' % '; '.join(avisos[:6]))
     if acao != 'CONCLUIR':
         linhas += _prazos_e_tarefas(m)
     return '\n'.join(linhas)[:6000]
@@ -801,7 +805,10 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         from app.controladoria_motor import feriados as FER
         extra['due_date'] = _dt(FER.proximo_dia_util(date.today()).isoformat())
     tipo_pub = 'Prazo' if venc else ('Mero expediente' if acao == 'CONCLUIR' else '')
+    seg = m.get('segredo') if acao != 'CONCLUIR' else None
     if card:
+        if seg and seg['rotulo'] not in str(card.get('title') or ''):
+            extra['title'] = ('%s | %s' % (seg['rotulo'], card.get('title') or processo))[:200]
         dados = {'Anotações': analise}
         if venc:
             dados.update({'Prazo fatal': _dt(venc), 'Prazo interno': _dt(interno), 'Tipo de publicação': 'Prazo'})
@@ -840,6 +847,8 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
             'Prazo fatal': _dt(venc), 'Prazo interno': _dt(interno), 'Data do prazo (Estipulado pela IA)': venc or '',
             'Análise IA': analise, 'O que será feito?': (m.get('conferencia') or {}).get('providencia') or '',
         }
+        if seg:
+            dados['O que será feito?'] = ('%s\n%s' % (seg['aviso'], dados['O que será feito?'])).strip()
         if (m.get('cabimento') or {}).get('recomendacao'):
             # pauta: a recomendacao (sustentacao/memoriais, com base legal no Analise IA) abre o "O que sera feito?"
             dados['O que será feito?'] = ('Sessão de julgamento - %s\n%s' % (
@@ -849,6 +858,8 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         if contato:
             dados.update(_dados_contato(contato, m))
         titulo = '%s | Proc. %s | %s' % ((m.get('ato') or 'Intimação').title(), processo, (m.get('cliente') or '').title())
+        if seg:
+            titulo = '%s | %s' % (seg['rotulo'], titulo)
         novo = I.criar_card(pid, titulo[:200], I.montar_valores(pid, {k: v for k, v in dados.items() if v}),
                             fase_alvo, **extra)
         card_id, como = (novo or {}).get('id'), 'criado'

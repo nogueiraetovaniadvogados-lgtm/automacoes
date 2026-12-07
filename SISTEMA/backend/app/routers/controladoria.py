@@ -492,9 +492,12 @@ def _motor_sombra(con, intims):
     # A capa do SYNC (polo_ativo/polo_passivo) e a segunda fonte de polo e de
     # parte adversa: o cadastro do ADVBOX nao tem polo em parte dos casos e
     # erra em ~22% dos que tem (calibracao de 01/10/2026).
+    segredos = {}     # carteira do SYNC: processos em segredo de justica e se os autos abrem (07/12/2026)
     try:
         for p in ((cache_get('processos') or {}).get('processos') or []):
             n = p.get('numero')
+            if n and p.get('segredo_justica'):
+                segredos[n] = {'segredo_justica': True, 'segredo_sem_acesso': p.get('segredo_sem_acesso')}
             if n and n in titmap:
                 titmap[n]['polo_ativo'] = p.get('polo_ativo')
                 titmap[n]['polo_passivo'] = p.get('polo_passivo')
@@ -507,7 +510,13 @@ def _motor_sombra(con, intims):
     except Exception as e:
         log.warning('teor_autos indisponivel: %s', e)
         TA = None
+    try:
+        from app.controladoria_motor import segredo as SG
+    except Exception as e:
+        log.warning('segredo indisponivel: %s', e)
+        SG = None
     lidos = 0
+    releituras = {'n': 0, 'max': 2}
     out = {}
     for it in intims:
         if not it.get('id'):
@@ -516,7 +525,7 @@ def _motor_sombra(con, intims):
         if TA:
             try:
                 teor = TA.ler(con, it, _get_all if lidos < 3 else None, _get_text,
-                              lambda t: CL._so_cabecalho(CL._norm(t)))
+                              lambda t: CL._so_cabecalho(CL._norm(t)), releituras=releituras)
                 if teor and teor.get('fonte') == 'sync':
                     lidos += 1
             except Exception as e:
@@ -530,6 +539,18 @@ def _motor_sombra(con, intims):
             r['evidencias'] = list(r.get('evidencias') or []) + [
                 'teor lido nos autos: %s de %s (documento %s)' % (teor.get('tipo_documento') or teor.get('nome'),
                                                                    teor.get('data'), teor.get('documento_id'))]
+        # SEGREDO DE JUSTICA (Dr. Wagner, 07/12/2026): marca a ficha e o card, com o link do tribunal e o aviso do
+        # certificado. Nao inventa prazo: sem prazo lido, a conferencia vence no proximo dia util (no card).
+        seg = None
+        if SG:
+            try:
+                seg = SG.info(it, segredos.get(it.get('processo')),
+                              TA.situacao(con, it.get('id')) if TA else None, bool(r.get('sigiloso')))
+            except Exception as e:
+                log.warning('segredo %s: %s', it.get('id'), e)
+        if seg:
+            av = [a for a in (r.get('avisos') or []) if not (r.get('sigiloso') and 'classificado por fallback' in a)]
+            r['avisos'] = [seg['aviso']] + av
         principais = [p for p in r['prazos'] if not p.get('paralelo')]
         venc = principais[0].get('vencimento') if principais else None
         fatal_int = principais[0].get('prazo_fatal_interno') if principais else None
@@ -597,6 +618,7 @@ def _motor_sombra(con, intims):
             'parceiro': r.get('parceiro'),
             'teor_fora_do_djen': bool(r.get('teor_fora_do_djen')),
             'sigiloso': bool(r.get('sigiloso')),
+            'segredo': seg,
         }
     con.commit()
     return out
@@ -1490,6 +1512,11 @@ async def _consulta_autos(it, m):
         a = await asyncio.to_thread(_get_all, f'/processos/{num}/autos', 'autos', None, 2400)
     except Exception as e:
         log.warning('autos para o fechamento %s: %s', num, e)
+        from ..controladoria_motor import segredo as SG
+        if SG.erro_e_segredo(e):
+            return {'erro': 'Processo em SEGREDO DE JUSTICA: o tribunal ainda nao liberou os autos pelo certificado do '
+                            'escritorio. Abrir com certificado do advogado%s.' % (
+                                (' em ' + SG.link_tribunal(num, it.get('tribunal'))) if SG.link_tribunal(num, it.get('tribunal')) else '')}
         return {'erro': 'Nao consegui ler os autos no SYNC agora: %s' % str(getattr(e, 'detail', e))[:120]}
     itens, total = (a or {}).get('autos') or [], (a or {}).get('total')
     con = _cache_con()
