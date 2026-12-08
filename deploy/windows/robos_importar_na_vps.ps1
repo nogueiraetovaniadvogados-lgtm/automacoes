@@ -31,12 +31,12 @@ NOVO=/tmp/nt_db_novo.sqlite
 R=$(/opt/escritorio/venv/bin/python -c 'import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print(c.execute("pragma integrity_check").fetchone()[0], c.execute("select count(*) from usuarios").fetchone()[0])' $NOVO)
 echo "banco recebido: integridade/usuarios = $R"
 case "$R" in ok*) ;; *) echo "BANCO COM PROBLEMA"; exit 3;; esac
-if [ "$1" != "valer" ]; then rm -f $NOVO; echo "teste: nada trocado"; exit 0; fi
+if [ "$1" != "valer" ]; then rm -f $NOVO $NOVO-wal $NOVO-shm; echo "teste: nada trocado"; exit 0; fi
 B=/opt/escritorio/backups/troca_robos_$(date +%Y%m%d_%H%M%S); mkdir -p $B
 systemctl stop esc-sistema
 for f in $DB $DB-wal $DB-shm; do [ -e $f ] && mv $f $B/; done
 DONO=$(stat -c %U:%G /opt/escritorio/SISTEMA/backend)
-install -o ${DONO%:*} -g ${DONO#*:} -m 640 $NOVO $DB && rm -f $NOVO
+install -o ${DONO%:*} -g ${DONO#*:} -m 640 $NOVO $DB && rm -f $NOVO $NOVO-wal $NOVO-shm
 systemctl start esc-sistema
 systemctl enable --now esc-vigia-publicacoes.timer
 echo "banco anterior em $B"; systemctl is-active esc-sistema esc-vigia-publicacoes.timer
