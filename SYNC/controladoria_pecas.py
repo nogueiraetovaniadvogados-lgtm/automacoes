@@ -361,7 +361,7 @@ def subir_google(docx, nome, cliente):
 # que vai no campo de anexo do card. Sem copia em outro lugar: o advogado abre o arquivo do Y:.
 
 ONEDRIVE_REMOTE = _env('ONEDRIVE_REMOTE') or 'ntm:BACKUP_NTM_2024'
-Y_RAIZ = 'Y:\\'
+Y_RAIZ = _env('Y_RAIZ') or 'Y:\\'      # VPS (Linux): Y_RAIZ=/mnt/y/ com o OneDrive montado pelo rclone
 
 
 def _rclone():
