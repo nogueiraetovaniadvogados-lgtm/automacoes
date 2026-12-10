@@ -270,9 +270,20 @@ def usuarios():
     if not ativo():
         return []
     if time.time() - _usuarios['em'] > 3600:
-        r = INF.requisitar('GET', 'organization-users', {'organization_id': INF.org_id()})
+        # a rota pagina de 10 em 10 (10/12/2026: o Thiago, 11o usuario, ficava de fora e as tarefas do advogado
+        # nasciam sem dono): pede 100 por pagina e segue as paginas ate vir vazia
+        brutos, pagina = [], 1
+        while pagina <= 20:
+            r = INF.requisitar('GET', 'organization-users',
+                               {'organization_id': INF.org_id(), 'limit': 100, 'page': pagina})
+            itens = (r.get('data') if isinstance(r, dict) else r) or []
+            novos = [u for u in itens if u not in brutos]
+            if not novos:
+                break
+            brutos += novos
+            pagina += 1
         lista = []
-        for u in (r.get('data') if isinstance(r, dict) else r) or []:
+        for u in brutos:
             uu = u.get('user') or {}
             nome = u.get('name') or ' '.join(x for x in (uu.get('first_name'), uu.get('last_name')) if x)
             lista.append({'id': u.get('user_id') or uu.get('id'), 'name': nome, 'email': u.get('email')})

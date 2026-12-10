@@ -604,61 +604,77 @@ def _garantir_tabela_etapas(c):
               'em REAL, PRIMARY KEY (intimacao_id, chave))')
 
 
-def cards_das_etapas(c, it, m, reg=None, so_cobranca=False):
-    """Despacho composto (Dr. Thiago, 27/11/2026, opcao B): um card por etapa do desdobramento, cada um com o seu
-    dono e a sua data de entrega. O prazo principal ja e o card da publicacao e nao se repete. Idempotente por
-    (intimacao, chave). Devolve a lista de cards criados."""
+def _partes_titulo(m, it, reg):
+    """'Cliente x Parte contraria' para o titulo da tarefa (a agenda tem de mostrar de quem e)."""
+    clientes = [x.get('name') for x in (reg or {}).get('customers') or [] if x.get('origin') == 'CLIENTE' and x.get('name')]
+    contra = [x.get('name') for x in (reg or {}).get('customers') or []
+              if x.get('origin') != 'CLIENTE' and x.get('name')]
+    cliente = (clientes[0] if clientes else (m.get('cliente') or it.get('cliente') or '')).title()
+    if not (cliente and contra):
+        return cliente
+    # so o nome de chamada da contraria: 'RESERMAX - RESERVATORIOS EIRELI - EPP' -> 'Resermax'
+    curto = re.split(r'\s+-\s+', contra[0])[0]
+    curto = re.sub(r'(?i)[\s,.]+(LTDA|EIRELI|EPP|ME|S/?A|S\.A)\.?$', '', curto).strip() or contra[0]
+    return '%s x %s' % (cliente, curto.title())
+
+
+def _brl(d):
+    return '%s/%s' % (str(d)[8:10], str(d)[5:7]) if d else ''
+
+
+def _hora_utc(dia, hora):
+    """'13:30' em Sao Paulo (UTC-3, sem horario de verao) -> '2027-02-24T16:30:00Z'."""
+    h, mi = (int(x) for x in hora.split(':'))
+    return '%sT%02d:%02d:00Z' % (str(dia)[:10], (h + 3) % 24, mi)
+
+
+def tarefas_das_etapas(c, it, m, reg=None, so_cobranca=False):
+    """Despacho composto: cada etapa do desdobramento vira TAREFA da agenda do Infinitum, nunca card
+    (Dr. Thiago, 10/12/2026: os cards por etapa poluiam a fase Publicacoes). O prazo principal ja e o card da
+    publicacao. Prazo secundario = 2 tarefas do advogado (interno amarelo, fatal vermelho); contato com o cliente =
+    verde, com a controller; audiencia = vermelha, na hora marcada. Idempotente por (intimacao, chave).
+    Devolve a lista de tarefas criadas."""
     etapas = m.get('desdobramento') or []
     if so_cobranca:
         etapas = [e for e in etapas if str(e.get('chave', '')).startswith('cobranca:')]
     if not etapas:
         return []
     _garantir_tabela_etapas(c)
-    I, pid, fases = _inf()
+    import infinitum_integration as I
     processo = it.get('processo') or ''
-    alvo = _digitos(processo)
-    cliente = (m.get('cliente') or it.get('cliente') or '').title()
+    partes = _partes_titulo(m, it, reg)
     advs = _advogados(processo)
     controller = _responsavel_contato() or _usuario(_env('CONTROLADORIA_CONTROLLER', 'Evania'))
-    f1 = fases.get('1. Publicações')
-    f2 = fases.get(FASE_DOCUMENTOS) or f1
-    base = {'Data': _dt(str(it.get('data') or '')[:10]), 'Número do Processo': alvo,
-            'Tribunal': it.get('tribunal') or '', 'Órgão': it.get('orgao') or ''}
-    if reg and reg.get('record_id'):
-        base['Processo'] = json.dumps({'record_id': reg['record_id'], 'title': reg.get('title')}, ensure_ascii=False)
+    rodape = '\nProcesso: %s%s' % (processo, ('\nÓrgão: %s' % it['orgao']) if it.get('orgao') else '')
     feitos = []
+
+    def criar(chave, rotulo, quando, prioridade, donos, oque):
+        if c.execute('SELECT 1 FROM controladoria_etapas WHERE intimacao_id=? AND chave=?',
+                     (int(it['id']), chave)).fetchone():
+            return
+        titulo = ' — '.join(x for x in (partes, rotulo.upper(), processo) if x)
+        nova = I.criar_tarefa(titulo[:250], oque + rodape, quando, prioridade, donos)
+        tid = (nova or {}).get('id')
+        c.execute('INSERT OR REPLACE INTO controladoria_etapas (intimacao_id, chave, card_id, em) VALUES (?,?,?,?)',
+                  (int(it['id']), chave, tid, time.time()))
+        c.commit()
+        feitos.append(tid)
+
     for e in etapas:
         if e.get('prazo') and e.get('fatal') and e['fatal'] == m.get('vencimento'):
             continue                         # o prazo principal e o proprio card da publicacao
-        if c.execute('SELECT 1 FROM controladoria_etapas WHERE intimacao_id=? AND chave=?',
-                     (int(it['id']), e['chave'])).fetchone():
-            continue
-        donos = advs if e['dono'] == 'advogado' else [controller]
-        donos = [u for u in donos if u]
-        titulo = '%s | Proc. %s | %s' % (e['tipo'], processo, cliente)
-        dados = dict(base, **{'Título': titulo[:200], 'O que será feito?': '%s\nProc. %s' % (e['oque'], processo)})
+        advogado = e['dono'] == 'advogado'
+        donos = [u for u in (advs if advogado else [controller]) if u]
         if e.get('fatal'):
-            dados.update({'Tipo de publicação': 'Prazo', 'Prazo fatal': _dt(e['fatal']), 'Prazo interno': _dt(e['entrega'])})
-        extra = {'due_date': _dt(e['entrega'])}
-        if donos:
-            extra.update(assignee_ids=donos, assigned_to=donos[0])
-        novo = I.criar_card(pid, titulo[:200], I.montar_valores(pid, {k: v for k, v in dados.items() if v}),
-                            f2 if e.get('fase') == '2' else f1, **extra)
-        cid = (novo or {}).get('id')
-        if cid and donos:
-            # o Infinitum acrescenta os responsaveis padrao do POP na criacao (27/11/2026): um PUT deixa so o dono.
-            # Entrega e "Prazo fatal" andam juntos: PUT so com a entrega copia a entrega para o fatal, por isso o
-            # card de prazo regrava fatal e interno no mesmo PUT.
-            try:
-                vals = I.montar_valores(pid, {'Tipo de publicação': 'Prazo', 'Prazo fatal': _dt(e['fatal']),
-                                              'Prazo interno': _dt(e['entrega'])}) if e.get('fatal') else None
-                I.atualizar_card(cid, vals, assignee_ids=donos, assigned_to=donos[0], due_date=_dt(e['entrega']))
-            except Exception as ex:
-                log.warning('dono do card %s: %s', cid, ex)
-        c.execute('INSERT OR REPLACE INTO controladoria_etapas (intimacao_id, chave, card_id, em) VALUES (?,?,?,?)',
-                  (int(it['id']), e['chave'], cid, time.time()))
-        c.commit()
-        feitos.append(cid)
+            criar(e['chave'], '%s — PRAZO INTERNO %s (fatal %s)' % (e['tipo'], _brl(e['entrega']), _brl(e['fatal'])),
+                  _dt(e['entrega']), 'medium', donos, e['oque'])
+            criar(e['chave'] + ':fatal', '%s — PRAZO FATAL %s' % (e['tipo'], _brl(e['fatal'])),
+                  _dt(e['fatal']), 'urgent', donos, e['oque'])
+        elif e['chave'] == 'aud:audiencia':
+            quando = _hora_utc(e['entrega'], e['hora']) if e.get('hora') else _dt(e['entrega'])
+            criar(e['chave'], e['tipo'], quando, 'urgent', donos, e['oque'])
+        else:
+            criar(e['chave'], e['tipo'], _dt(e['entrega']), 'medium' if advogado else 'low', donos, e['oque'])
     return feitos
 
 
@@ -901,12 +917,12 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     if acao in ('CADASTRAR', 'HUMANO', 'CONCLUIR') and m.get('desdobramento'):
         try:
             # ciencia (CONCLUIR) so abre a cobranca da diligencia deferida ao exequente (27/11/2026)
-            feitos = cards_das_etapas(c, it, m, reg, so_cobranca=(acao == 'CONCLUIR'))
+            feitos = tarefas_das_etapas(c, it, m, reg, so_cobranca=(acao == 'CONCLUIR'))
             if feitos:
-                extra_txt = ' + %d card(s) do despacho composto' % len(feitos)
+                extra_txt = ' + %d tarefa(s) do despacho composto na agenda' % len(feitos)
         except Exception as e:
-            log.warning('cards do despacho composto %s: %s', processo, e)
-            extra_txt = ' (cards do despacho composto falharam: %s)' % str(e)[:100]
+            log.warning('tarefas do despacho composto %s: %s', processo, e)
+            extra_txt = ' (tarefas do despacho composto falharam: %s)' % str(e)[:100]
     return 'card %s %s%s' % (card_id, como, extra_txt)
 
 

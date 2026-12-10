@@ -296,6 +296,27 @@ def atualizar_card(card_id, valores=None, **extra):
     return _obj(requisitar('PUT', f'cards/{card_id}', json=corpo))
 
 
+# ------------------------------------------------------------------ tarefas da organizacao (a agenda do Infinitum)
+# A agenda do escritorio sao as tarefas da organizacao, separadas dos cards (Dr. Thiago, 02 e 10/12/2026).
+# Titulo livre; due_date aceita hora (UTC: 13h30 em SP = 16:30Z); priority low/medium/high/urgent = cor.
+
+def criar_tarefa(titulo, descricao='', due_date=None, prioridade='medium', responsaveis=(), status='pendente'):
+    ids = [u for u in (responsaveis or []) if u]
+    corpo = {'title': titulo, 'description': descricao, 'status': status, 'priority': prioridade}
+    if due_date:
+        corpo['due_date'] = due_date
+    if ids:
+        corpo.update(assignee_ids=ids, assigned_to_id=ids[0])
+    oid = org_id()
+    return _obj(requisitar('POST', f'organizations/{oid}/tasks', params={'organization_id': oid}, json=corpo))
+
+
+def atualizar_tarefa(tarefa_id, **campos):
+    """PUT da tarefa: mandar title, description, due_date, status, priority, assignee_ids e assigned_to_id."""
+    oid = org_id()
+    return _obj(requisitar('PUT', f'tasks/{tarefa_id}', params={'organization_id': oid}, json=campos))
+
+
 def mover_card(card_id, fase_id):
     return requisitar('PUT', f'cards/{card_id}/move', json={'phase_id': fase_id})
 
