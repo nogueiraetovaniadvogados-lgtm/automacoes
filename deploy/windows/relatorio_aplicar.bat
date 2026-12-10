@@ -1,0 +1,9 @@
+@echo off
+REM Aplica as validacoes do relatorio da manha (Aprovado / Nao aprovado). Agendador: a cada 10 minutos.
+setlocal
+chcp 65001 >nul
+cd /d "%~dp0..\.."
+set "RAIZ=%CD%"
+if not exist "%RAIZ%\logs" mkdir "%RAIZ%\logs"
+set "PYTHONIOENCODING=utf-8"
+"%RAIZ%\.venv\Scripts\python.exe" "%RAIZ%\SYNC\relatorio_aplicar.py" >> "%RAIZ%\logs\relatorio-aplicar.log" 2>&1

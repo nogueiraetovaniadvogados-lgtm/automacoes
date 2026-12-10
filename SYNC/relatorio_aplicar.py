@@ -161,6 +161,7 @@ def fazer_ciencia(i, motivo, simular):
             k['con'].commit()
             feitos.append('%s tratada no SYNC' % iid)
         k['MT'].historico(k['con'], 'intimacao', int(iid), 'validacao-ciencia', motivo[:300], POR)
+        k['con'].commit()  # sem commit a transacao ficava aberta e travava as outras conexoes (database is locked, 10/12/2026)
     if not simular and i.get('processo'):
         try:
             card = k['CP'].card_para_mero_expediente(i['processo'], i.get('data'), motivo)
@@ -192,6 +193,9 @@ def fazer_prazo(i, m_novo, motivo, simular):
         return 'cadastraria %d etapa(s), fatal %s' % (len(etapas), m.get('vencimento')), None
     res = k['CA'].aplicar(k['con'], it, m, 'CADASTRAR', motivo, etapas, uf)
     k['MT'].historico(k['con'], 'intimacao', int(it['id']), 'validacao-prazo', res, POR)
+    # commit ANTES do card: o card grava em outra conexao do mesmo sistema_esc.db; com o historico pendente aqui ela
+    # dava 'database is locked' (6 cards do relatorio de 09/12 falharam assim em 10/12/2026)
+    k['con'].commit()
     try:
         res += ' | ' + k['CP'].garantir_card(k['cp'], it, m, 'CADASTRAR', motivo, forcar=True)
     except Exception as e:
@@ -215,6 +219,7 @@ def fazer_instrucao(i, texto, simular):
         return 'Instrução registrada (intimação não encontrada no SYNC para achar o card).'
     ref = k['CP'].garantir_card(k['cp'], it, m or {}, 'HUMANO', 'Dr. Thiago: %s' % texto, forcar=True)
     k['MT'].historico(k['con'], 'intimacao', int(it['id']), 'validacao-instrucao', texto[:300], POR)
+    k['con'].commit()
     return 'Instrução anotada no card (%s), em 1. Publicações para a equipe executar.' % ref
 
 
