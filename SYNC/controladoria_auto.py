@@ -9,6 +9,9 @@ sugestao de conclusao) e decide, para cada uma:
   CADASTRAR  prazo NOSSO, confianca >= limiar, vencimento calculado, ato especifico:
              abre a cadeia de tarefas e o prazo fatal na agenda. A intimacao NAO e
              marcada tratada: uma pessoa confere e conclui na tela.            -> nivel >= 2
+  INICIAL    despacho inicial (Dr. Thiago, 10/12/2026; com prazo nosso explicito: peticao na fila da producao)
+             prazo de eventual manifestacao de 5 dias, card em
+             4. Revisao com "nada a fazer" justificado e so o advogado da causa. Nao trata no SYNC.
   HUMANO     todo o resto, com o motivo.
 
 Chaves no config/.env:
@@ -76,8 +79,8 @@ def _garantir_tabelas(con):
     con.commit()
 
 
-def decidir(con, it, m, nivel, conf_min, uf):
-    """(acao, motivo, etapas). Nunca grava nada."""
+def decidir(con, it, m, nivel, conf_min, uf, fila=None):
+    """(acao, motivo, etapas). Nunca grava nada (so anota em m['despacho_inicial'])."""
     if it.get('tratada'):
         return 'IGNORAR', 'ja tratada no SYNC', []
     # SEGURADAS a pedido do Dr. Thiago: nunca concluir sozinha (tabela controladoria_segurar, 26/11/2026)
@@ -86,6 +89,19 @@ def decidir(con, it, m, nivel, conf_min, uf):
         return 'HUMANO', 'segurada a pedido: %s' % (seg[0] or 'nao concluir automaticamente'), []
     if not m:
         return 'HUMANO', 'motor sem resultado', []
+    # DESPACHO INICIAL (Dr. Thiago, 10/12/2026): nunca ciencia nem cadeia automatica. Prazo de eventual manifestacao
+    # de 5 dias, card em Revisao com "nada a fazer" justificado e o advogado da causa decide.
+    try:
+        from app.controladoria_motor import despacho_inicial as DI
+        e_inicial, mot = DI.reconhecer(con, it, m, fila)
+        if e_inicial:
+            m['despacho_inicial'] = dict(DI.prazos(it, m), motivo=mot)
+            if m['despacho_inicial'].get('cabe'):
+                return 'INICIAL', 'despacho inicial: %s; CABE MANIFESTAÇÃO (prazo nosso explícito: %s)' % (
+                    mot, m.get('ato')), []
+            return 'INICIAL', 'despacho inicial: %s' % mot, []
+    except Exception as e:
+        log.warning('despacho inicial %s: %s', it.get('id'), e)
     if m.get('sugestao_conclusao'):
         s = m['sugestao_conclusao']
         # ciencia pura: quem fez o pedido que gerou o despacho? Se foi o ESCRITORIO, uma pessoa confere se o que
@@ -161,6 +177,19 @@ def aplicar(con, it, m, acao, motivo, etapas, uf, segura_irma=False):
             return 'tratada no SYNC' + (', card %s em MERO EXPEDIENTE' % card if card else ', sem card no Infinitum')
         except Exception as e:
             return 'tratada no SYNC (Infinitum falhou: %s)' % str(e)[:120]
+    if acao == 'INICIAL':
+        di = m.get('despacho_inicial') or {}
+        if not di.get('cabe'):
+            return 'despacho inicial N/F: card em Revisão com o advogado da causa (eventual manifestação até %s)' % (
+                di.get('fatal') or '?')
+        import controladoria_pecas as CP
+        cp = CP.con()
+        try:
+            n = CP.enfileirar(cp, it, dict(m, vencimento=di.get('fatal') or m.get('vencimento'),
+                                            prazo_fatal_interno=di.get('interno') or m.get('prazo_fatal_interno')))
+        finally:
+            cp.close()
+        return 'despacho inicial: CABE MANIFESTAÇÃO (%s), petição na fila #%s' % (m.get('ato'), n)
     if acao == 'CADASTRAR':
         from app import agenda_google as AG
         rel = MT.cadastrar(con, it, m, etapas, POR, True, AG if AG.disponivel() else None, uf,
@@ -224,7 +253,7 @@ def main():
     for it in intims:
         m = motor.get(it.get('id')) or {}
         try:
-            decisoes[it.get('id')] = decidir(con, it, m, nivel, conf_min, C._uf_da_intimacao(it))
+            decisoes[it.get('id')] = decidir(con, it, m, nivel, conf_min, C._uf_da_intimacao(it), intims)
         except Exception as e:
             decisoes[it.get('id')] = ('HUMANO', 'erro ao decidir: %s' % str(e)[:150], [])
     grupos = {}
@@ -237,7 +266,9 @@ def main():
         acao, motivo, etapas = decisoes[it.get('id')]
         irmas = [i for i in grupos[(it.get('processo'), str(it.get('data') or '')[:10])] if i != it.get('id')]
         segura_irma = acao == 'CONCLUIR' and any(decisoes[i][0] not in ('CONCLUIR', 'IGNORAR') for i in irmas)
-        permitido = (acao == 'CONCLUIR' and nivel >= 1) or (acao == 'CADASTRAR' and nivel >= 2)
+        # despacho inicial (10/12/2026): sempre registrado no log (a proxima publicacao do processo nao e mais
+        # "a primeira"); com prazo nosso, a peticao vai para a fila da producao
+        permitido = (acao in ('CONCLUIR', 'INICIAL') and nivel >= 1) or (acao == 'CADASTRAR' and nivel >= 2)
         resultado = ''
         if aplicando and permitido:
             try:
@@ -268,13 +299,15 @@ def main():
         if contato:
             m['contato_cliente'] = contato
         # copia contraria segurada: o card e o mesmo da copia NOSSA; quem decide o card e a outra copia
-        if aplicando and do_dia and acao in ('CONCLUIR', 'CADASTRAR', 'HUMANO') and not resultado.startswith('FALHOU') \
-                and not segura_irma:
+        # despacho inicial (10/12/2026): card em Revisao com o advogado da causa; a intimacao fica aberta no SYNC
+        if aplicando and do_dia and acao in ('CONCLUIR', 'CADASTRAR', 'HUMANO', 'INICIAL') \
+                and not resultado.startswith('FALHOU') and not segura_irma:
             try:
                 import controladoria_pecas as CP
                 if cp_cards is None:
                     cp_cards = CP.con()
-                ref = CP.garantir_card(cp_cards, it, m, acao if (permitido or acao == 'HUMANO') else 'HUMANO', motivo)
+                ref = CP.garantir_card(cp_cards, it, m,
+                                       acao if (permitido or acao in ('HUMANO', 'INICIAL')) else 'HUMANO', motivo)
                 resultado = (resultado + ' | ' if resultado else '') + ref
                 if contato and ref.endswith(('criado', 'atualizado')):
                     resultado += ' (em solicitação de documentos)'
@@ -288,7 +321,8 @@ def main():
             'id': it.get('id'), 'processo': it.get('processo'), 'tribunal': it.get('tribunal'),
             'data': str(it.get('data') or '')[:10], 'ato': m.get('ato'), 'trilha': m.get('trilha'),
             'titularidade': m.get('titularidade'), 'confianca': m.get('confianca'),
-            'vencimento': m.get('vencimento'), 'fatal_interno': m.get('prazo_fatal_interno'),
+            'vencimento': (m.get('despacho_inicial') or {}).get('fatal') or m.get('vencimento'),
+            'fatal_interno': (m.get('despacho_inicial') or {}).get('interno') or m.get('prazo_fatal_interno'),
             'cliente': m.get('cliente'), 'acao': acao, 'motivo': motivo, 'resultado': resultado,
             'contato_cliente': (contato or {}).get('pedir') or '',
             'etapas': ' > '.join('%s (%s)' % (e.get('tipo'), e.get('para') or '') for e in etapas),
