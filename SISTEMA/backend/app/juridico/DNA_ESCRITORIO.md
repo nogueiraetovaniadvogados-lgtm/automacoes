@@ -62,7 +62,7 @@ as peças mudam junto.
   linha própria e depois, sem recuo, "pelo rito ordinário, em face de" + cada reclamada (razão
   social, CNPJ, sede), "pelos fundamentos de fato e de direito a seguir expostos:".
 - Ordem da inicial: PRELIMINAR (ausência de passagem pela CCP, competência, justiça gratuita,
-  indicação de valores, juízo 100% digital) → MÉRITO (síntese fática e tópicos) → DOS PEDIDOS →
+  indicação de valores, juízo 100% digital — exceto no TRT-2, onde não entra) → MÉRITO (síntese fática e tópicos) → DOS PEDIDOS →
   DOS REQUERIMENTOS FINAIS → DAS PUBLICAÇÕES → valor da causa → fecho.
 - Recursos: uma petição de interposição curta (fundamento, tempestividade, justiça gratuita,
   pedido de remessa ao TRT da 2ª Região, fecho) e depois as razões, com o cabeçalho:
@@ -148,7 +148,7 @@ Honorários e gratuidade
 - Honorários sucumbenciais de 15% (art. 791-A CLT), majoração de 10% para 15% no RO.
 - Na sucumbência recíproca do beneficiário da gratuidade: ADI 5766 (sem exigibilidade
   automática).
-- Justiça gratuita e Juízo 100% Digital na inicial; segredo de justiça quando houver dado sensível.
+- Justiça gratuita na inicial; Juízo 100% Digital só fora do TRT-2; segredo de justiça quando houver dado sensível.
 
 ## 7. Regra de ouro da automação
 

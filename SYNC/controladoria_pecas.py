@@ -436,6 +436,67 @@ def achar_card(I, pid, fases, processo, data_pub):
     return sorted(candidatos, key=lambda x: x[0].get('created_at') or '')[-1][0]
 
 
+_CNJ_RE = re.compile(r'\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}')
+
+
+def _data_card(v):
+    """'2026-12-10T12:00:00Z' ou '10/12/2026' -> '2026-12-10'."""
+    s = str(v or '').strip()
+    if re.match(r'\d{4}-\d{2}-\d{2}', s):
+        return s[:10]
+    mt = re.match(r'(\d{2})/(\d{2})/(\d{4})', s)
+    return '%s-%s-%s' % (mt.group(3), mt.group(2), mt.group(1)) if mt else ''
+
+
+def fechar_capturas_duplicadas(intims_sync, aplicar=True):
+    """O proprio Infinitum capta as publicacoes (decisao de 19/11/2026) e abre card em "1. Publicacoes", ligado ao
+    banco "Publicacoes" (campo "Publicação"), uma vez por dia (12h56 em 10/12, 15h46 em 09/12). Como o nosso motor ja
+    abriu o card da mesma publicacao pelo SYNC desde cedo, cada publicacao ficava com 2 cards (Layane 2292106-55,
+    Andrea 0010681-37, 10/12/2026). Fecha a copia da captura em MERO EXPEDIENTE, citando o nosso card, SO quando:
+    o SYNC tem a publicacao (mesmo processo e data, e pelo menos tantas intimacoes quantas copias) E ja existe card
+    nosso do mesmo processo e data. Publicacao que o SYNC nao pegou continua aberta (e o que a captura tem de util)."""
+    from collections import Counter
+    I, pid, fases = _inf()
+    f_pub, mero = fases.get('1. Publicações'), fases.get('MERO EXPEDIENTE')
+    if not f_pub or not mero:
+        return []
+    no_sync = Counter((_digitos(it.get('processo')), str(it.get('data') or '')[:10]) for it in intims_sync or [])
+    capturas, nossos = {}, {}
+    for c in I.listar_cards(pid):
+        v = I.valores_por_rotulo(c) if c.get('values') else {}
+        num = _digitos(v.get('Número do Processo'))
+        if len(num) != 20:
+            achado = _CNJ_RE.search(str(c.get('title') or ''))
+            num = _digitos(achado.group(0)) if achado else ''
+        if not num:
+            continue
+        data = _data_card(v.get('Data'))
+        if v.get('Publicação'):
+            if c.get('phase_id') == f_pub:
+                capturas.setdefault((num, data), []).append((c, v))
+        else:
+            nossos.setdefault((num, data), []).append(c)
+    feitos = []
+    for (num, data), lst in capturas.items():
+        donos = nossos.get((num, data)) or []
+        if not data or not donos or no_sync.get((num, data), 0) < len(lst):
+            continue
+        dono = sorted(donos, key=lambda x: x.get('created_at') or '')[0]
+        for c, v in lst:
+            nota = ('MERO EXPEDIENTE (controladoria automática, %s): cópia da captura de publicações do Infinitum. '
+                    'A mesma publicação já veio pelo SYNC e está no card %s ("%s"). Nada a fazer neste card.'
+                    % (datetime.now().strftime('%d/%m/%Y %H:%M'), dono['id'], str(dono.get('title') or '')[:120]))
+            if aplicar:
+                ant = str(v.get('Anotações') or '')
+                I.atualizar_card(c['id'], I.montar_valores(pid, {
+                    'Tipo de publicação': 'Mero expediente',
+                    'Anotações': nota + (('\n\n----- anterior -----\n' + ant) if ant else '')}))
+                I.mover_card(c['id'], mero)
+            feitos.append({'card': c['id'], 'dono': dono['id'], 'processo': num, 'data': data,
+                           'titulo': str(c.get('title') or '')[:80]})
+    return feitos
+
+
 def _dt(d):
     # meio-dia UTC (9h em Brasilia): meia-noite UTC cai na vespera no fuso de SP na agenda do Infinitum (25/11/2026)
     return ('%sT12:00:00Z' % str(d)[:10]) if d else None
@@ -522,10 +583,12 @@ def atualizar_infinitum(p, link, caminho_y, resumo, tipo=None, sem_peca=False, t
 # O que o motor nao decide sozinho vai para "1. Publicacoes" com o motivo: o advogado confere.
 
 FASE_DOCUMENTOS = '2. Em Análise / Em solicitação de documentos'
-_FASE_DA_ACAO = {'CONCLUIR': 'MERO EXPEDIENTE', 'CADASTRAR': FASE_DOCUMENTOS, 'HUMANO': '1. Publicações'}
+_FASE_DA_ACAO = {'CONCLUIR': 'MERO EXPEDIENTE', 'CADASTRAR': FASE_DOCUMENTOS, 'HUMANO': '1. Publicações',
+                 'INICIAL': FASE_REVISAO}
 CAMPO_DOC_CLIENTE = 'Necessita de documentação extra do cliente?'
 _ROTULO_ACAO = {'CONCLUIR': 'CONCLUÍDA (ciência, sem prazo nosso)', 'CADASTRAR': 'PRAZO CADASTRADO pela controladoria',
-                'HUMANO': 'CONFERIR: o motor não decidiu sozinho'}
+                'HUMANO': 'CONFERIR: o motor não decidiu sozinho',
+                'INICIAL': 'DESPACHO INICIAL: NADA A FAZER (a confirmar pelo advogado da causa)'}
 _cards_cache = {'em': 0, 'lista': None, 'proc': {}, 'pub': {}}
 
 
@@ -577,6 +640,14 @@ def _advogados(processo):
     return out
 
 
+def _advogado_da_causa(processo):
+    """O advogado que decide o despacho inicial (Dr. Thiago, 10/12/2026): trabalhista -> Thiago; civel e federal ->
+    Joao Guilherme. Um nome so (CONTROLADORIA_ADVOGADO_TRABALHO / CONTROLADORIA_ADVOGADO_CAUSA_CIVEL no .env)."""
+    nome = (_env('CONTROLADORIA_ADVOGADO_TRABALHO', 'Thiago Tovani') if segmento_justica(processo) == '5'
+            else _env('CONTROLADORIA_ADVOGADO_CAUSA_CIVEL', 'João Guilherme Alvares de Farias'))
+    return _usuario(nome.split(';')[0].strip())
+
+
 def _equipe_do_card(processo, resp_cadastro=None, adm=None):
     """Responsaveis do card do prazo (a equipe, 25/11/2026), nesta ordem:
     1. advogado(s) pela Justica do processo (_advogados);
@@ -594,61 +665,78 @@ def _garantir_tabela_etapas(c):
               'em REAL, PRIMARY KEY (intimacao_id, chave))')
 
 
-def cards_das_etapas(c, it, m, reg=None, so_cobranca=False):
-    """Despacho composto (Dr. Thiago, 27/11/2026, opcao B): um card por etapa do desdobramento, cada um com o seu
-    dono e a sua data de entrega. O prazo principal ja e o card da publicacao e nao se repete. Idempotente por
-    (intimacao, chave). Devolve a lista de cards criados."""
+def _partes_titulo(m, it, reg):
+    """'Cliente x Parte contraria' para o titulo da tarefa (a agenda tem de mostrar de quem e)."""
+    clientes = [x.get('name') for x in (reg or {}).get('customers') or [] if x.get('origin') == 'CLIENTE' and x.get('name')]
+    contra = [x.get('name') for x in (reg or {}).get('customers') or []
+              if x.get('origin') != 'CLIENTE' and x.get('name')]
+    cliente = (clientes[0] if clientes else (m.get('cliente') or it.get('cliente') or '')).title()
+    if not (cliente and contra):
+        return cliente
+    # so o nome de chamada da contraria: 'RESERMAX - RESERVATORIOS EIRELI - EPP' -> 'Resermax'
+    curto = re.split(r'\s+-\s+', contra[0])[0]
+    curto = re.sub(r'(?i)[\s,.]+(LTDA|EIRELI|EPP|ME|S/?A|S\.A)\.?$', '', curto).strip() or contra[0]
+    return '%s x %s' % (cliente, curto.title())
+
+
+def _brl(d):
+    return '%s/%s' % (str(d)[8:10], str(d)[5:7]) if d else ''
+
+
+def _hora_utc(dia, hora):
+    """'13:30' em Sao Paulo (UTC-3, sem horario de verao) -> '2027-02-24T16:30:00Z'."""
+    h, mi = (int(x) for x in hora.split(':'))
+    return '%sT%02d:%02d:00Z' % (str(dia)[:10], (h + 3) % 24, mi)
+
+
+def tarefas_das_etapas(c, it, m, reg=None, so_cobranca=False, card_id=None):
+    """Despacho composto: cada etapa do desdobramento vira TAREFA da agenda do Infinitum, nunca card
+    (Dr. Thiago, 10/12/2026: os cards por etapa poluiam a fase Publicacoes). O prazo principal ja e o card da
+    publicacao. Prazo secundario = 2 tarefas do advogado (interno amarelo, fatal vermelho); contato com o cliente =
+    verde, com a controller; audiencia = vermelha, na hora marcada. Idempotente por (intimacao, chave).
+    Devolve a lista de tarefas criadas."""
     etapas = m.get('desdobramento') or []
     if so_cobranca:
         etapas = [e for e in etapas if str(e.get('chave', '')).startswith('cobranca:')]
     if not etapas:
         return []
     _garantir_tabela_etapas(c)
-    I, pid, fases = _inf()
+    import infinitum_integration as I
     processo = it.get('processo') or ''
-    alvo = _digitos(processo)
-    cliente = (m.get('cliente') or it.get('cliente') or '').title()
+    partes = _partes_titulo(m, it, reg)
     advs = _advogados(processo)
     controller = _responsavel_contato() or _usuario(_env('CONTROLADORIA_CONTROLLER', 'Evania'))
-    f1 = fases.get('1. Publicações')
-    f2 = fases.get(FASE_DOCUMENTOS) or f1
-    base = {'Data': _dt(str(it.get('data') or '')[:10]), 'Número do Processo': alvo,
-            'Tribunal': it.get('tribunal') or '', 'Órgão': it.get('orgao') or ''}
-    if reg and reg.get('record_id'):
-        base['Processo'] = json.dumps({'record_id': reg['record_id'], 'title': reg.get('title')}, ensure_ascii=False)
+    rodape = '\nProcesso: %s%s' % (processo, ('\nÓrgão: %s' % it['orgao']) if it.get('orgao') else '')
     feitos = []
+
+    def criar(chave, rotulo, quando, prioridade, donos, oque):
+        if c.execute('SELECT 1 FROM controladoria_etapas WHERE intimacao_id=? AND chave=?',
+                     (int(it['id']), chave)).fetchone():
+            return
+        titulo = ' — '.join(x for x in (partes, rotulo.upper(), processo) if x)
+        # marca do card: a de prazo baixa sozinha quando o card for concluido (SYNC/baixa_tarefas_card.py)
+        nova = I.criar_tarefa(titulo[:250], oque + rodape, quando, prioridade, donos, card_id=card_id)
+        tid = (nova or {}).get('id')
+        c.execute('INSERT OR REPLACE INTO controladoria_etapas (intimacao_id, chave, card_id, em) VALUES (?,?,?,?)',
+                  (int(it['id']), chave, tid, time.time()))
+        c.commit()
+        feitos.append(tid)
+
     for e in etapas:
         if e.get('prazo') and e.get('fatal') and e['fatal'] == m.get('vencimento'):
             continue                         # o prazo principal e o proprio card da publicacao
-        if c.execute('SELECT 1 FROM controladoria_etapas WHERE intimacao_id=? AND chave=?',
-                     (int(it['id']), e['chave'])).fetchone():
-            continue
-        donos = advs if e['dono'] == 'advogado' else [controller]
-        donos = [u for u in donos if u]
-        titulo = '%s | Proc. %s | %s' % (e['tipo'], processo, cliente)
-        dados = dict(base, **{'Título': titulo[:200], 'O que será feito?': '%s\nProc. %s' % (e['oque'], processo)})
+        advogado = e['dono'] == 'advogado'
+        donos = [u for u in (advs if advogado else [controller]) if u]
         if e.get('fatal'):
-            dados.update({'Tipo de publicação': 'Prazo', 'Prazo fatal': _dt(e['fatal']), 'Prazo interno': _dt(e['entrega'])})
-        extra = {'due_date': _dt(e['entrega'])}
-        if donos:
-            extra.update(assignee_ids=donos, assigned_to=donos[0])
-        novo = I.criar_card(pid, titulo[:200], I.montar_valores(pid, {k: v for k, v in dados.items() if v}),
-                            f2 if e.get('fase') == '2' else f1, **extra)
-        cid = (novo or {}).get('id')
-        if cid and donos:
-            # o Infinitum acrescenta os responsaveis padrao do POP na criacao (27/11/2026): um PUT deixa so o dono.
-            # Entrega e "Prazo fatal" andam juntos: PUT so com a entrega copia a entrega para o fatal, por isso o
-            # card de prazo regrava fatal e interno no mesmo PUT.
-            try:
-                vals = I.montar_valores(pid, {'Tipo de publicação': 'Prazo', 'Prazo fatal': _dt(e['fatal']),
-                                              'Prazo interno': _dt(e['entrega'])}) if e.get('fatal') else None
-                I.atualizar_card(cid, vals, assignee_ids=donos, assigned_to=donos[0], due_date=_dt(e['entrega']))
-            except Exception as ex:
-                log.warning('dono do card %s: %s', cid, ex)
-        c.execute('INSERT OR REPLACE INTO controladoria_etapas (intimacao_id, chave, card_id, em) VALUES (?,?,?,?)',
-                  (int(it['id']), e['chave'], cid, time.time()))
-        c.commit()
-        feitos.append(cid)
+            criar(e['chave'], '%s — PRAZO INTERNO %s (fatal %s)' % (e['tipo'], _brl(e['entrega']), _brl(e['fatal'])),
+                  _dt(e['entrega']), 'medium', donos, e['oque'])
+            criar(e['chave'] + ':fatal', '%s — PRAZO FATAL %s' % (e['tipo'], _brl(e['fatal'])),
+                  _dt(e['fatal']), 'urgent', donos, e['oque'])
+        elif e['chave'] == 'aud:audiencia':
+            quando = _hora_utc(e['entrega'], e['hora']) if e.get('hora') else _dt(e['entrega'])
+            criar(e['chave'], e['tipo'], quando, 'urgent', donos, e['oque'])
+        else:
+            criar(e['chave'], e['tipo'], _dt(e['entrega']), 'medium' if advogado else 'low', donos, e['oque'])
     return feitos
 
 
@@ -765,7 +853,15 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     if acao == 'CONCLUIR':
         # concluida nao tem prazo NOSSO (ciencia ou copia da parte contraria): sem prazo fatal no card
         venc = interno = None
+    di = m.get('despacho_inicial') or {}
+    if acao == 'INICIAL':
+        # despacho inicial (10/12/2026): eventual manifestacao de 5 dias (ou o prazo nosso explicito, se menor)
+        venc, interno = di.get('fatal'), di.get('interno')
     fase_alvo = fases.get(_FASE_DA_ACAO[acao])
+    if acao == 'INICIAL' and di.get('cabe'):
+        # cabe manifestacao (10/12/2026): a peticao esta na fila; o card espera em 3. Elaboracao e a producao o leva
+        # a Revisao com a peca pronta
+        fase_alvo = next((v for k, v in fases.items() if str(k).startswith('3.')), fase_alvo)
     # prazo nosso que depende do cliente (a equipe, 25/11/2026): o card do prazo vai para a fase 2 (em
     # solicitacao de documentos), com o administrativo junto no card; so depois a equipe o leva a Elaboracao
     contato = m.get('contato_cliente') if acao in ('CADASTRAR', 'HUMANO') else None
@@ -778,6 +874,12 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         fase_alvo = fases.get(FASE_DOCUMENTOS) or fase_alvo
         adm = _responsavel_contato()
     analise = _analise(m, acao, motivo)
+    if acao == 'INICIAL' and di:
+        try:
+            from app.controladoria_motor import despacho_inicial as DI
+            analise = ('\n'.join(DI.analise(it, m, di.get('motivo') or motivo, di)) + '\n\n' + analise)[:6000]
+        except Exception as e:
+            log.warning('analise do despacho inicial %s: %s', processo, e)
 
     # o card desta publicacao: mesmo processo e mesma data (o Infinitum ja cria parte deles)
     alvo = _digitos(processo)
@@ -797,7 +899,16 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
             card = None
 
     equipe = _equipe_do_card(processo, resp, adm)
+    if acao == 'INICIAL':
+        adv = _advogado_da_causa(processo)
+        equipe = [adv] if adv else equipe
     extra = {'assignee_ids': equipe, 'assigned_to': equipe[0]} if equipe else {}
+    if acao == 'INICIAL':
+        # titulo pedido pelo Dr. Thiago (10/12/2026): "Ciência e eventual manifestação (interno · FATAL) — CLIENTE — CNJ"
+        extra['title'] = ('%s (interno %s · FATAL %s) — %s — %s' % (
+            'CABE MANIFESTAÇÃO · despacho inicial' if di.get('cabe') else 'Ciência e eventual manifestação',
+            _br_data(interno)[:5], _br_data(venc)[:5],
+            (m.get('cliente') or 'CLIENTE NÃO IDENTIFICADO').upper(), processo))[:200]
     if interno or venc:
         extra['due_date'] = _dt(interno or venc)
     elif acao == 'HUMANO':
@@ -808,7 +919,7 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     seg = m.get('segredo') if acao != 'CONCLUIR' else None
     if card:
         if seg and seg['rotulo'] not in str(card.get('title') or ''):
-            extra['title'] = ('%s | %s' % (seg['rotulo'], card.get('title') or processo))[:200]
+            extra['title'] = ('%s | %s' % (seg['rotulo'], extra.get('title') or card.get('title') or processo))[:200]
         dados = {'Anotações': analise}
         if venc:
             dados.update({'Prazo fatal': _dt(venc), 'Prazo interno': _dt(interno), 'Tipo de publicação': 'Prazo'})
@@ -816,8 +927,8 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
             dados['Tipo de publicação'] = 'Mero expediente'
         if contato:
             dados.update(_dados_contato(contato, m))
-        if card.get('assignee_ids'):
-            # nao tira o card de quem ja esta com ele: so acrescenta o advogado do segmento e a controller
+        if card.get('assignee_ids') and acao != 'INICIAL':
+            # nao tira o card de quem ja esta com ele (despacho inicial: so o advogado da causa, 10/12/2026): so acrescenta o advogado do segmento e a controller
             ja_com = list(card['assignee_ids'])
             novos = ja_com + [u for u in equipe if u not in ja_com]
             if novos != ja_com:
@@ -857,12 +968,22 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
             dados['Processo'] = json.dumps({'record_id': reg['record_id'], 'title': reg.get('title')}, ensure_ascii=False)
         if contato:
             dados.update(_dados_contato(contato, m))
-        titulo = '%s | Proc. %s | %s' % ((m.get('ato') or 'Intimação').title(), processo, (m.get('cliente') or '').title())
+        titulo = extra.pop('title', None) or '%s | Proc. %s | %s' % (
+            (m.get('ato') or 'Intimação').title(), processo, (m.get('cliente') or '').title())
         if seg:
             titulo = '%s | %s' % (seg['rotulo'], titulo)
         novo = I.criar_card(pid, titulo[:200], I.montar_valores(pid, {k: v for k, v in dados.items() if v}),
                             fase_alvo, **extra)
         card_id, como = (novo or {}).get('id'), 'criado'
+        if card_id and acao == 'INICIAL' and equipe:
+            # o Infinitum acrescenta os responsaveis padrao do POP na criacao: um PUT deixa so o advogado da causa,
+            # regravando prazos e entrega no mesmo PUT (senao a entrega zera)
+            try:
+                I.atualizar_card(card_id, I.montar_valores(pid, {'Tipo de publicação': 'Prazo', 'Prazo fatal': _dt(venc),
+                                                                 'Prazo interno': _dt(interno)}),
+                                 assignee_ids=equipe, assigned_to=equipe[0], due_date=_dt(interno or venc))
+            except Exception as e:
+                log.warning('advogado da causa no card %s: %s', card_id, e)
         if novo:
             _cards_cache['pub'][(alvo, data)] = novo
     c.execute('INSERT OR REPLACE INTO controladoria_cards (intimacao_id, card_id, acao, responsavel, em) VALUES (?,?,?,?,?)',
@@ -872,12 +993,12 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     if acao in ('CADASTRAR', 'HUMANO', 'CONCLUIR') and m.get('desdobramento'):
         try:
             # ciencia (CONCLUIR) so abre a cobranca da diligencia deferida ao exequente (27/11/2026)
-            feitos = cards_das_etapas(c, it, m, reg, so_cobranca=(acao == 'CONCLUIR'))
+            feitos = tarefas_das_etapas(c, it, m, reg, so_cobranca=(acao == 'CONCLUIR'), card_id=card_id)
             if feitos:
-                extra_txt = ' + %d card(s) do despacho composto' % len(feitos)
+                extra_txt = ' + %d tarefa(s) do despacho composto na agenda' % len(feitos)
         except Exception as e:
-            log.warning('cards do despacho composto %s: %s', processo, e)
-            extra_txt = ' (cards do despacho composto falharam: %s)' % str(e)[:100]
+            log.warning('tarefas do despacho composto %s: %s', processo, e)
+            extra_txt = ' (tarefas do despacho composto falharam: %s)' % str(e)[:100]
     return 'card %s %s%s' % (card_id, como, extra_txt)
 
 

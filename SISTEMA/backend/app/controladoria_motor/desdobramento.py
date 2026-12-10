@@ -72,7 +72,8 @@ def _d(v):
 
 
 def _util_ou_antes(d):
-    while not FER.dia_util_interno(d):
+    # reuniao e contato com o cliente nao caem no Carnaval (ponto facultativo): antecipa (caso Michel, 10/12/2026)
+    while not FER.dia_util_interno(d) or (FER.ponto_facultativo_nome(d) or '').startswith('Carnaval'):
         d -= timedelta(days=1)
     return d
 
@@ -197,7 +198,10 @@ def cadeia_audiencia(aud, tnorm, hoje=None, publicacao=None):
     add('aud:whatsapp', 'Lembrete por WhatsApp - audiência', 'controller', FER.uteis_antes_cru(dia, 1),
         'Mandar WhatsApp ao cliente lembrando da audiência (1 dia útil antes), com horário e local ou link; levar '
         'documento com foto. ' + desc)
-    add('aud:audiencia', 'AUDIÊNCIA%s' % ((' ' + esp.upper()) if esp else ''), 'advogado', dia, desc)
+    add('aud:audiencia', 'AUDIÊNCIA%s%s' % ((' ' + esp.upper()) if esp else '', (' ' + hora) if hora else ''),
+        'advogado', dia, desc)
+    if et and et[-1]['chave'] == 'aud:audiencia' and re.match(r'\d{1,2}:\d{2}$', hora):
+        et[-1]['hora'] = hora          # a tarefa da audiencia vai para a agenda na hora certa
     return et, avisos
 
 

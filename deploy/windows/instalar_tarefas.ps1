@@ -24,6 +24,10 @@ $Rotinas = [ordered]@{
     'Producao de pecas'        = 'controladoria_pecas.bat'
     'Vigia de publicacoes'     = 'vigia_publicacoes.bat'
     'CAPI Meta (Infinitum)'    = 'capi_meta.bat'
+    'Relatorio da manha'       = 'relatorio_manha.bat'
+    'Pagina do relatorio'      = 'relatorio_servidor.bat'
+    'Aplicar validacoes'       = 'relatorio_aplicar.bat'
+    'Baixa de tarefas do card' = 'baixa_tarefas_card.bat'
 }
 $Servidor = 'Servidor do sistema'
 
@@ -115,6 +119,13 @@ if ($Modo -eq 'completo') {
     Criar-Tarefa 'Producao de pecas'        'controladoria_pecas.bat' (Diario '07:05' (New-TimeSpan -Minutes 15) (New-TimeSpan -Hours 15))
     Criar-Tarefa 'Vigia de publicacoes'     'vigia_publicacoes.bat'   (Diario '07:00' (New-TimeSpan -Hours 1) (New-TimeSpan -Hours 14))
     Criar-Tarefa 'CAPI Meta (Infinitum)'    'capi_meta.bat'           (Diario '07:17' (New-TimeSpan -Hours 1) (New-TimeSpan -Hours 16))
+    # relatorio da manha (novo modelo da controladoria, 08/12/2026): envio as 8h; a pagina e o tunel sobem no logon
+    # e sao conferidos de hora em hora
+    Criar-Tarefa 'Relatorio da manha'       'relatorio_manha.bat'     (Diario '08:00' $null $null)
+    Criar-Tarefa 'Pagina do relatorio'      'relatorio_servidor.bat'  (Diario '06:50' (New-TimeSpan -Hours 1) (New-TimeSpan -Hours 16))
+    Criar-Tarefa 'Aplicar validacoes'       'relatorio_aplicar.bat'   (Diario '07:00' (New-TimeSpan -Minutes 10) (New-TimeSpan -Hours 16))
+    # card da Controladoria concluido -> baixa as tarefas de prazo dele (10/12/2026)
+    Criar-Tarefa 'Baixa de tarefas do card' 'baixa_tarefas_card.bat' (Diario '07:03' (New-TimeSpan -Minutes 10) (New-TimeSpan -Hours 16))
 } else {
     foreach ($n in $Rotinas.Keys) {
         if (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue) {
