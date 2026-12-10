@@ -300,7 +300,13 @@ def atualizar_card(card_id, valores=None, **extra):
 # A agenda do escritorio sao as tarefas da organizacao, separadas dos cards (Dr. Thiago, 02 e 10/12/2026).
 # Titulo livre; due_date aceita hora (UTC: 13h30 em SP = 16:30Z); priority low/medium/high/urgent = cor.
 
-def criar_tarefa(titulo, descricao='', due_date=None, prioridade='medium', responsaveis=(), status='pendente'):
+def criar_tarefa(titulo, descricao='', due_date=None, prioridade='medium', responsaveis=(), status='pendente',
+                 card_id=None):
+    """card_id: grava a marca 'Card: <id>' na descricao. Com ela, o SYNC/baixa_tarefas_card.py baixa a tarefa de
+    PRAZO (titulo com 'PRAZO INTERNO'/'PRAZO FATAL' e o fatal) quando o card for concluido (10/12/2026). Prazo de card
+    vai como tarefa da organizacao, e nao de card: a agenda do Infinitum nao mostra a conclusao de tarefa de card."""
+    if card_id:
+        descricao = '%s\nCard: %s (baixa automática quando o card for concluído)' % (descricao or '', card_id)
     ids = [u for u in (responsaveis or []) if u]
     corpo = {'title': titulo, 'description': descricao, 'status': status, 'priority': prioridade}
     if due_date:

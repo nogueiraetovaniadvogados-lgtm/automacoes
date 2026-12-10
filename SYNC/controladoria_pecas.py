@@ -628,7 +628,7 @@ def _hora_utc(dia, hora):
     return '%sT%02d:%02d:00Z' % (str(dia)[:10], (h + 3) % 24, mi)
 
 
-def tarefas_das_etapas(c, it, m, reg=None, so_cobranca=False):
+def tarefas_das_etapas(c, it, m, reg=None, so_cobranca=False, card_id=None):
     """Despacho composto: cada etapa do desdobramento vira TAREFA da agenda do Infinitum, nunca card
     (Dr. Thiago, 10/12/2026: os cards por etapa poluiam a fase Publicacoes). O prazo principal ja e o card da
     publicacao. Prazo secundario = 2 tarefas do advogado (interno amarelo, fatal vermelho); contato com o cliente =
@@ -653,7 +653,8 @@ def tarefas_das_etapas(c, it, m, reg=None, so_cobranca=False):
                      (int(it['id']), chave)).fetchone():
             return
         titulo = ' — '.join(x for x in (partes, rotulo.upper(), processo) if x)
-        nova = I.criar_tarefa(titulo[:250], oque + rodape, quando, prioridade, donos)
+        # marca do card: a de prazo baixa sozinha quando o card for concluido (SYNC/baixa_tarefas_card.py)
+        nova = I.criar_tarefa(titulo[:250], oque + rodape, quando, prioridade, donos, card_id=card_id)
         tid = (nova or {}).get('id')
         c.execute('INSERT OR REPLACE INTO controladoria_etapas (intimacao_id, chave, card_id, em) VALUES (?,?,?,?)',
                   (int(it['id']), chave, tid, time.time()))
@@ -917,7 +918,7 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     if acao in ('CADASTRAR', 'HUMANO', 'CONCLUIR') and m.get('desdobramento'):
         try:
             # ciencia (CONCLUIR) so abre a cobranca da diligencia deferida ao exequente (27/11/2026)
-            feitos = tarefas_das_etapas(c, it, m, reg, so_cobranca=(acao == 'CONCLUIR'))
+            feitos = tarefas_das_etapas(c, it, m, reg, so_cobranca=(acao == 'CONCLUIR'), card_id=card_id)
             if feitos:
                 extra_txt = ' + %d tarefa(s) do despacho composto na agenda' % len(feitos)
         except Exception as e:
