@@ -919,7 +919,7 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
     seg = m.get('segredo') if acao != 'CONCLUIR' else None
     if card:
         if seg and seg['rotulo'] not in str(card.get('title') or ''):
-            extra['title'] = ('%s | %s' % (seg['rotulo'], card.get('title') or processo))[:200]
+            extra['title'] = ('%s | %s' % (seg['rotulo'], extra.get('title') or card.get('title') or processo))[:200]
         dados = {'Anotações': analise}
         if venc:
             dados.update({'Prazo fatal': _dt(venc), 'Prazo interno': _dt(interno), 'Tipo de publicação': 'Prazo'})
