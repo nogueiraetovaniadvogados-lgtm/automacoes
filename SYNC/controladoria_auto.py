@@ -79,8 +79,9 @@ def _garantir_tabelas(con):
     con.commit()
 
 
-def decidir(con, it, m, nivel, conf_min, uf, fila=None):
-    """(acao, motivo, etapas). Nunca grava nada (so anota em m['despacho_inicial'])."""
+def decidir(con, it, m, nivel, conf_min, uf, fila=None, do_dia=True):
+    """(acao, motivo, etapas). Nunca grava nada (so anota em m['despacho_inicial']).
+    do_dia=False: publicacao antiga ainda pendente no SYNC; a regra do despacho inicial nao se aplica a ela."""
     if it.get('tratada'):
         return 'IGNORAR', 'ja tratada no SYNC', []
     # SEGURADAS a pedido do Dr. Thiago: nunca concluir sozinha (tabela controladoria_segurar, 26/11/2026)
@@ -91,9 +92,11 @@ def decidir(con, it, m, nivel, conf_min, uf, fila=None):
         return 'HUMANO', 'motor sem resultado', []
     # DESPACHO INICIAL (Dr. Thiago, 10/12/2026): nunca ciencia nem cadeia automatica. Prazo de eventual manifestacao
     # de 5 dias, card em Revisao com "nada a fazer" justificado e o advogado da causa decide.
+    # SO publicacoes do dia (Dr. Thiago, 10/12/2026): sem isso, 11 intimacoes antigas pendentes no SYNC eram
+    # reprocessadas a cada 30 min e duas foram para a fila da producao (acervo antigo nao se varre).
     try:
         from app.controladoria_motor import despacho_inicial as DI
-        e_inicial, mot = DI.reconhecer(con, it, m, fila)
+        e_inicial, mot = DI.reconhecer(con, it, m, fila) if do_dia else (False, '')
         if e_inicial:
             m['despacho_inicial'] = dict(DI.prazos(it, m), motivo=mot)
             if m['despacho_inicial'].get('cabe'):
@@ -252,8 +255,10 @@ def main():
     decisoes = {}
     for it in intims:
         m = motor.get(it.get('id')) or {}
+        # mesmo criterio do card (abaixo): publicada ou capturada hoje
+        do_dia = hoje in (str(it.get('data') or '')[:10], '' if a.data else str(it.get('capturado_em') or '')[:10])
         try:
-            decisoes[it.get('id')] = decidir(con, it, m, nivel, conf_min, C._uf_da_intimacao(it), intims)
+            decisoes[it.get('id')] = decidir(con, it, m, nivel, conf_min, C._uf_da_intimacao(it), intims, do_dia)
         except Exception as e:
             decisoes[it.get('id')] = ('HUMANO', 'erro ao decidir: %s' % str(e)[:150], [])
     grupos = {}
