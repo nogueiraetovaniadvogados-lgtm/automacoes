@@ -436,6 +436,67 @@ def achar_card(I, pid, fases, processo, data_pub):
     return sorted(candidatos, key=lambda x: x[0].get('created_at') or '')[-1][0]
 
 
+_CNJ_RE = re.compile(r'\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}')
+
+
+def _data_card(v):
+    """'2026-12-10T12:00:00Z' ou '10/12/2026' -> '2026-12-10'."""
+    s = str(v or '').strip()
+    if re.match(r'\d{4}-\d{2}-\d{2}', s):
+        return s[:10]
+    mt = re.match(r'(\d{2})/(\d{2})/(\d{4})', s)
+    return '%s-%s-%s' % (mt.group(3), mt.group(2), mt.group(1)) if mt else ''
+
+
+def fechar_capturas_duplicadas(intims_sync, aplicar=True):
+    """O proprio Infinitum capta as publicacoes (decisao de 19/11/2026) e abre card em "1. Publicacoes", ligado ao
+    banco "Publicacoes" (campo "Publicação"), uma vez por dia (12h56 em 10/12, 15h46 em 09/12). Como o nosso motor ja
+    abriu o card da mesma publicacao pelo SYNC desde cedo, cada publicacao ficava com 2 cards (Layane 2292106-55,
+    Andrea 0010681-37, 10/12/2026). Fecha a copia da captura em MERO EXPEDIENTE, citando o nosso card, SO quando:
+    o SYNC tem a publicacao (mesmo processo e data, e pelo menos tantas intimacoes quantas copias) E ja existe card
+    nosso do mesmo processo e data. Publicacao que o SYNC nao pegou continua aberta (e o que a captura tem de util)."""
+    from collections import Counter
+    I, pid, fases = _inf()
+    f_pub, mero = fases.get('1. Publicações'), fases.get('MERO EXPEDIENTE')
+    if not f_pub or not mero:
+        return []
+    no_sync = Counter((_digitos(it.get('processo')), str(it.get('data') or '')[:10]) for it in intims_sync or [])
+    capturas, nossos = {}, {}
+    for c in I.listar_cards(pid):
+        v = I.valores_por_rotulo(c) if c.get('values') else {}
+        num = _digitos(v.get('Número do Processo'))
+        if len(num) != 20:
+            achado = _CNJ_RE.search(str(c.get('title') or ''))
+            num = _digitos(achado.group(0)) if achado else ''
+        if not num:
+            continue
+        data = _data_card(v.get('Data'))
+        if v.get('Publicação'):
+            if c.get('phase_id') == f_pub:
+                capturas.setdefault((num, data), []).append((c, v))
+        else:
+            nossos.setdefault((num, data), []).append(c)
+    feitos = []
+    for (num, data), lst in capturas.items():
+        donos = nossos.get((num, data)) or []
+        if not data or not donos or no_sync.get((num, data), 0) < len(lst):
+            continue
+        dono = sorted(donos, key=lambda x: x.get('created_at') or '')[0]
+        for c, v in lst:
+            nota = ('MERO EXPEDIENTE (controladoria automática, %s): cópia da captura de publicações do Infinitum. '
+                    'A mesma publicação já veio pelo SYNC e está no card %s ("%s"). Nada a fazer neste card.'
+                    % (datetime.now().strftime('%d/%m/%Y %H:%M'), dono['id'], str(dono.get('title') or '')[:120]))
+            if aplicar:
+                ant = str(v.get('Anotações') or '')
+                I.atualizar_card(c['id'], I.montar_valores(pid, {
+                    'Tipo de publicação': 'Mero expediente',
+                    'Anotações': nota + (('\n\n----- anterior -----\n' + ant) if ant else '')}))
+                I.mover_card(c['id'], mero)
+            feitos.append({'card': c['id'], 'dono': dono['id'], 'processo': num, 'data': data,
+                           'titulo': str(c.get('title') or '')[:80]})
+    return feitos
+
+
 def _dt(d):
     # meio-dia UTC (9h em Brasilia): meia-noite UTC cai na vespera no fuso de SP na agenda do Infinitum (25/11/2026)
     return ('%sT12:00:00Z' % str(d)[:10]) if d else None
@@ -839,8 +900,11 @@ def garantir_card(c, it, m, acao, motivo, forcar=False):
         equipe = [adv] if adv else equipe
     extra = {'assignee_ids': equipe, 'assigned_to': equipe[0]} if equipe else {}
     if acao == 'INICIAL':
-        extra['title'] = ('%s · despacho inicial (interno %s · FATAL %s) — %s — %s' % (
-            'CABE MANIFESTAÇÃO' if di.get('cabe') else 'EVENTUAL MANIFESTAÇÃO', _br_data(interno)[:5], _br_data(venc)[:5], (m.get('cliente') or 'cliente').upper(), processo))[:200]
+        # titulo pedido pelo Dr. Thiago (10/12/2026): "Ciência e eventual manifestação (interno · FATAL) — CLIENTE — CNJ"
+        extra['title'] = ('%s (interno %s · FATAL %s) — %s — %s' % (
+            'CABE MANIFESTAÇÃO · despacho inicial' if di.get('cabe') else 'Ciência e eventual manifestação',
+            _br_data(interno)[:5], _br_data(venc)[:5],
+            (m.get('cliente') or 'CLIENTE NÃO IDENTIFICADO').upper(), processo))[:200]
     if interno or venc:
         extra['due_date'] = _dt(interno or venc)
     elif acao == 'HUMANO':

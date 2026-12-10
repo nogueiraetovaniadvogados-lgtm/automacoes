@@ -235,6 +235,16 @@ def main():
     MT.garantir_historico(con)
 
     intims = (C.cache_get('intimacoes') or {}).get('intimacoes') or []
+    # copias da captura do proprio Infinitum (cards duplicados das 12h56, 10/12/2026): fecha em Mero Expediente o que
+    # ja veio pelo SYNC e ja tem card nosso; o que o SYNC nao pegou fica aberto
+    try:
+        import controladoria_pecas as CP
+        todas = C._get_all('/intimacoes', 'intimacoes', {'status': 'todas', 'dias': 15}).get('intimacoes', [])
+        for d in CP.fechar_capturas_duplicadas(todas, aplicar=aplicando):
+            log.info('captura do Infinitum %s %s: card %s (%s) = copia do card %s',
+                     'FECHADA' if aplicando else 'fecharia', d['processo'], d['card'], d['titulo'], d['dono'])
+    except Exception as e:
+        log.warning('capturas duplicadas do Infinitum: %s', e)
     if not intims:
         log.warning('cache sem intimacoes (o servidor ja puxou do SYNC? use --atualizar)')
         return
