@@ -443,6 +443,8 @@ var FONTES = {
   ctrlStatus:  { url: '/api/controladoria/status', ciclo: 0 },
   ctrlDash:    { url: '/api/controladoria/dashboard', ciclo: 1 },
   intim:       { url: '/api/controladoria/intimacoes', ciclo: 1 },
+  ctrlPainel:  { url: '/api/controladoria/painel', ciclo: 1 },
+  insta:       { url: '/api/campanhas/instagram', ciclo: 2 },
   cadastro:    { url: '/api/cadastro/resumo', ciclo: 1 },
   tarefas:     { url: '/api/tarefas/resumo', ciclo: 1 },
   audiencias:  { url: '/api/audiencias?periodo=proximas', ciclo: 1 },
@@ -485,7 +487,7 @@ var SECOES = [
   { k: 'processos', t: 'Processos', sub: 'Carteira, fases e linha do tempo', ic: 'proc' },
   { k: 'clientes', t: 'Clientes', sub: 'Base de clientes cadastrados', ic: 'cli' },
   { k: 'comercial', t: 'Comercial e CRM', sub: 'Leads, funis e atendimento no WhatsApp', ic: 'crm' },
-  { k: 'marketing', t: 'Marketing', sub: 'Campanhas Meta Ads ao vivo', ic: 'mkt' },
+  { k: 'marketing', t: 'Marketing', sub: 'Instagram e campanhas Meta Ads ao vivo', ic: 'mkt' },
   { k: 'agenda', t: 'Tarefas e audiências', sub: 'O que a equipe tem pela frente', ic: 'agenda' },
   { k: 'financeiro', t: 'Financeiro', sub: 'Receber, pagar e vencidos', ic: 'fin' },
   { k: 'equipe', t: 'Equipe', sub: 'RH, ponto e telefonia', ic: 'equipe' },
@@ -802,6 +804,8 @@ R.intimacoes = function () {
     kpi({ rot: 'Carteira monitorada', val: valOu('ctrlDash', function () { return num(car.processos_carteira); }), det: car.processos_monitorados != null ? num(car.processos_monitorados) + ' monitorados · ' + num(car.processos_baixados) + ' baixados' : '' }) +
     '</div>';
 
+  h += painelControladoria();
+
   /* calendario 14 dias */
   var hoje = new Date(hojeISO() + 'T00:00:00'), porDia = {};
   pr.forEach(function (p) { porDia[p.data] = (porDia[p.data] || []).concat([p]); });
@@ -849,6 +853,72 @@ R.intimacoes = function () {
   h += '<div class="sec">' + cartao('Fila de intimações', '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px">' + cab + '</div>' + tab, { desc: num(fl.length) + ' na seleção', id: 'lista-intim' }) + '</div>';
   return h;
 };
+
+/* Painel da controladoria (Dr. Wagner, 07/12/2026): novas x tarefa, prazos da semana e fatais, segredo de
+   justica aguardando conferencia, atrasados e com quem esta. Fonte: /api/controladoria/painel (SYNC + Infinitum). */
+var _painelReler = 0;
+function painelControladoria() {
+  var P = S.ctrlPainel;
+  if (!P || ERR.ctrlPainel) return '<div class="sec">' + cartao('Painel da controladoria', estado('ctrlPainel', 'Painel da controladoria')) + '</div>';
+  var r = P.resumo || {}, inf = P.infinitum || {};
+  if (inf.atualizando && !_painelReler) _painelReler = setTimeout(function () { _painelReler = 0; carregar('ctrlPainel'); }, 20000);
+  var semInf = !inf.carregado;
+  var avisoInf = semInf ? '<div class="aviso" style="margin-bottom:12px">' + ic('alerta') + '<div>' + (inf.erro ? 'Infinitum não respondeu: ' + esc(inf.erro) : 'Lendo os cards da Controladoria no Infinitum… a tela completa sozinha em alguns segundos.') + '</div></div>' : '';
+  function quem(l) { return (l || []).length ? esc(l.map(function (n) { return n.split(' ')[0]; }).join(', ')) : '<span style="color:var(--tx-3)">sem responsável</span>'; }
+  function proc(n) { var d = String(n || '').replace(/\D/g, ''); return d.length === 20 ? d.slice(0, 7) + '-' + d.slice(7, 9) + '.' + d.slice(9, 13) + '.' + d[13] + '.' + d.slice(14, 16) + '.' + d.slice(16) : (n || '—'); }
+  var h = avisoInf + '<div class="grade g-kpi sec">' +
+    kpi({ rot: 'Novas (7 dias)', val: num(r.novas || 0), det: semInf ? 'aguardando o Infinitum' : num(r.novas_com_card || 0) + ' viraram tarefa · ' + num(r.novas_sem_card || 0) + ' sem card', destaque: !semInf && r.novas_sem_card > 0 }) +
+    kpi({ rot: 'Prazos fatais ≤ 2 dias', val: num(r.fatais_proximos || 0), det: num(r.prazos_semana || 0) + ' na semana' + (r.fatais_vencidos ? ' · ' + num(r.fatais_vencidos) + ' vencido(s) em aberto' : ''), destaque: (r.fatais_proximos || 0) + (r.fatais_vencidos || 0) > 0 }) +
+    kpi({ rot: 'Segredo de justiça', val: num(r.segredo || 0), det: 'aguardando conferência nos autos', destaque: r.segredo > 0 }) +
+    kpi({ rot: 'Atrasados', val: num(r.atrasados || 0), det: 'de ' + num(r.cards_abertos || 0) + ' cards abertos', destaque: r.atrasados > 0 }) +
+    '</div>';
+
+  /* prazos da semana e fatais */
+  var pz = P.prazos || [];
+  var tabPz = !pz.length ? '<div class="vazio">' + (semInf ? 'Aguardando o Infinitum.' : 'Nenhum prazo fatal nos próximos 7 dias.') + '</div>' :
+    '<div class="tabela-wrap" style="max-height:360px;overflow:auto"><table class="t"><thead><tr><th>Fatal</th><th>Interno</th><th>O quê</th><th>Fase</th><th>Com quem</th></tr></thead><tbody>' +
+    pz.map(function (p) {
+      var tag = p.vencido ? '<span class="tag critico">VENCIDO</span>' : p.fatal_proximo ? '<span class="tag critico">FATAL ' + (diasAte(p.fatal) === 0 ? 'HOJE' : 'em ' + diasAte(p.fatal) + 'd') + '</span>' : '<span class="tag alerta">' + diasAte(p.fatal) + ' dias</span>';
+      return '<tr><td style="white-space:nowrap">' + tag + '<div class="num" style="font-size:12px;color:var(--tx-3);margin-top:4px">' + fmtData(p.fatal) + '</div></td><td class="num" style="white-space:nowrap">' + fmtData(p.interno) + '</td>' +
+        '<td><b style="font-weight:600">' + esc(p.titulo) + '</b></td><td style="font-size:12px;color:var(--tx-2)">' + esc(p.fase) + '</td><td style="white-space:nowrap">' + quem(p.responsaveis) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+
+  /* atrasados e com quem esta */
+  var at = P.atrasados || [];
+  var corpoAt = hbars(P.atrasados_por_responsavel || [], { vazio: semInf ? 'Aguardando o Infinitum.' : 'Nada atrasado.' }) +
+    (at.length ? '<div class="tabela-wrap" style="margin-top:14px;max-height:320px;overflow:auto"><table class="t"><thead><tr><th>Desde</th><th>O quê</th><th>Com quem</th></tr></thead><tbody>' +
+      at.map(function (a) {
+        return '<tr><td style="white-space:nowrap"><span class="tag ' + (a.dias > 3 ? 'critico' : 'alerta') + '">' + a.dias + 'd</span><div class="num" style="font-size:12px;color:var(--tx-3);margin-top:4px">' + fmtData(a.desde) + '</div></td>' +
+          '<td><b style="font-weight:600">' + esc(a.titulo) + '</b><div style="font-size:11.5px;color:var(--tx-3)">' + esc(a.fase) + (a.fatal ? ' · fatal ' + fmtData(a.fatal) : '') + '</div></td><td style="white-space:nowrap">' + quem(a.responsaveis) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '');
+  h += '<div class="sec">' + cartao('Prazos da semana', tabPz, { desc: 'fatais em até 2 dias em destaque · cards abertos no Infinitum' }) + '</div>';
+
+  /* segredo de justica */
+  var sg = P.segredo || [];
+  var tabSg = !sg.length ? '<div class="vazio">Nenhum processo em segredo aguardando conferência.</div>' :
+    '<div class="tabela-wrap" style="max-height:340px;overflow:auto"><table class="t"><thead><tr><th>Publicação</th><th>Processo</th><th>Autos · tarefa</th></tr></thead><tbody>' +
+    sg.map(function (x) {
+      return '<tr><td class="num" style="white-space:nowrap">' + fmtData(x.data) + '</td><td><span class="mono" style="font-size:12px">' + esc(proc(x.processo)) + '</span><div style="font-size:11.5px;color:var(--tx-3)">' + esc(x.tribunal || '') + (x.link ? ' · <a href="' + esc(x.link) + '" target="_blank" rel="noopener">abrir no tribunal</a>' : '') + '</div></td>' +
+        '<td>' + (x.sem_acesso ? '<span class="tag critico">sem acesso · abrir com certificado</span>' : '<span class="tag ok">autos abertos no SYNC</span>') +
+        '<div style="font-size:12px;margin-top:6px">' + (x.card ? esc(x.card.fase) + ' · ' + quem(x.card.responsaveis) + (x.conferir_ate ? '<div style="color:var(--tx-3)">conferir até ' + fmtData(x.conferir_ate) + '</div>' : '') : '<span style="color:var(--tx-3)">sem card</span>') + '</div></td></tr>';
+    }).join('') + '</tbody></table></div>';
+
+  /* novas x tarefa */
+  var nv = P.novas || [];
+  var tabNv = !nv.length ? '<div class="vazio">Nenhuma publicação pendente chegou nos últimos 7 dias.</div>' :
+    '<div class="tabela-wrap" style="max-height:340px;overflow:auto"><table class="t"><thead><tr><th>Chegou</th><th>Ato</th><th>Processo</th><th>Virou tarefa?</th></tr></thead><tbody>' +
+    nv.map(function (n) {
+      var t = n.card ? '<span class="tag ok">sim</span> <span style="font-size:12px;color:var(--tx-2)">' + esc(n.card.fase) + ' · ' + quem(n.card.responsaveis) + '</span>' : (semInf ? '<span style="color:var(--tx-3)">—</span>' : '<span class="tag alerta">sem card</span>');
+      return '<tr class="clic" data-intim="' + esc(n.id) + '"><td class="num" style="white-space:nowrap">' + fmtCurta(n.chegou) + '</td><td><b style="font-weight:600">' + esc(n.ato) + '</b>' + (n.segredo ? ' <span class="tag critico">segredo</span>' : '') + (n.vencimento ? '<div style="font-size:11.5px;color:var(--tx-3)">vence ' + fmtData(n.vencimento) + '</div>' : '') + '</td>' +
+        '<td><span class="mono" style="font-size:12px">' + esc(n.processo || '—') + '</span></td><td>' + t + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  h += '<div class="grade g-2 sec">' +
+    cartao('Atrasados · com quem está', corpoAt, { desc: 'data de trabalho (prazo interno ou entrega) já passou' }) +
+    cartao('Segredo de justiça · conferir nos autos', tabSg, { desc: num(sg.length) + ' aguardando' }) +
+    '</div>';
+  h += '<div class="sec">' + cartao('Publicações novas · viraram tarefa?', tabNv, { desc: 'pendentes no SYNC · 7 dias' }) + '</div>';
+  return h;
+}
 
 R.processos = function () {
   var c = S.central || {}, p = c.processos || {}, cad = S.cadastro || {}, car = (S.ctrlDash || {}).carteira || {}, an = c.andamentos || {};
@@ -927,11 +997,26 @@ R.comercial = function () {
 };
 function miniNum(r, v) { return '<div style="background:var(--sup-2);border:1px solid var(--linha);border-radius:10px;padding:10px 12px"><div style="font-size:11.5px;color:var(--tx-3)">' + esc(r) + '</div><div class="num" style="font-size:20px;font-weight:700">' + v + '</div></div>'; }
 
+/* Instagram organico (07/12/2026): so o que a API do Meta devolve; o que falta de acesso aparece escrito. */
+function blocoInstagram() {
+  var g = S.insta;
+  if (!g || ERR.insta) return '<div class="sec">' + cartao('Instagram', estado('insta', 'Instagram')) + '</div>';
+  function v(x, fmt) { return x == null ? '<span style="color:var(--tx-3)">—</span>' : (fmt || num)(x); }
+  var falta = (g.faltando || []).length ? '<div class="aviso" style="margin-top:12px">' + ic('alerta') + '<div><b>Números que ainda não chegam:</b> ' + (g.faltando || []).map(esc).join(' · ') + '</div></div>' : '';
+  var h = '<div class="grade g-kpi">' +
+    kpi({ rot: 'Seguidores' + (g.conta ? ' · @' + g.conta : ''), val: v(g.seguidores), det: g.ganho_semana != null ? (g.ganho_semana >= 0 ? '+' : '') + num(g.ganho_semana) + ' desde ' + fmtData(g.ganho_desde) : 'o crescimento aparece depois de 7 dias de registro', destaque: true, spark: sparkline((g.historico || []).map(function (x) { return x.seguidores; })) }) +
+    kpi({ rot: 'Posts na semana', val: v(g.posts_periodo), det: g.posts_total != null ? num(g.posts_total) + ' posts no perfil' : '' }) +
+    kpi({ rot: 'Alcance (7 dias)', val: v(g.alcance), det: 'contas únicas alcançadas' }) +
+    kpi({ rot: 'Visualizações (7 dias)', val: v(g.visualizacoes), det: g.interacoes != null ? num(g.interacoes) + ' interações' : '' }) +
+    '</div>';
+  return '<div class="sec">' + h + falta + '</div>';
+}
+
 R.marketing = function () {
   var v = S.visao || {};
-  if (v.erro) return '<div class="aviso">' + ic('alerta') + '<div><b>Meta Ads indisponível:</b> ' + esc(v.erro) + '</div></div>';
+  if (v.erro) return blocoInstagram() + '<div class="aviso">' + ic('alerta') + '<div><b>Meta Ads indisponível:</b> ' + esc(v.erro) + '</div></div>';
   var mes = v.mes || {}, hoje = v.hoje || {}, ontem = v.ontem || {}, crm = v.crm || {}, orc = v.orcamento || {};
-  var h = '<div class="grade g-kpi">' +
+  var h = blocoInstagram() + '<div class="grade g-kpi">' +
     kpi({ rot: 'Investido hoje', val: valOu('visao', function () { return brl(hoje.gasto); }), delta: S.visao ? deltaTag(hoje.gasto, ontem.gasto) : null, det: S.visao ? 'ontem ' + brl(ontem.gasto) : '', destaque: true }) +
     kpi({ rot: 'Conversas hoje', val: valOu('visao', function () { return num(hoje.conversas); }), delta: S.visao ? deltaTag(hoje.conversas, ontem.conversas) : null, det: S.visao ? 'CPL ' + brl(hoje.custo) + ' · ontem ' + brl(ontem.custo) : '' }) +
     kpi({ rot: 'Leads de campanha no CRM', val: valOu('visao', function () { return num(crm.hoje); }), det: crm.sete != null ? num(crm.sete) + ' em 7 dias · ontem ' + num(crm.ontem) : '' }) +

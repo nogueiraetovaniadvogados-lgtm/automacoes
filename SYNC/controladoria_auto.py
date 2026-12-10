@@ -138,6 +138,9 @@ def decidir(con, it, m, nivel, conf_min, uf, fila=None, do_dia=True):
         falta.append('ato generico (%s)' % m.get('ato'))
     if m.get('sigiloso') or m.get('teor_fora_do_djen'):
         falta.append('sigilo ou teor fora do DJEN')
+    if (m.get('segredo') or {}).get('sem_acesso') and not m.get('sigiloso'):
+        # segredo de justica sem acesso aos autos (07/12/2026): o prazo veio so do texto da publicacao
+        falta.append('segredo de justica sem acesso aos autos: conferir nos autos')
     if (m.get('conferencia') or {}).get('condicao') or (m.get('conferencia') or {}).get('vigiar_em'):
         falta.append('prazo condicionado ou da parte contraria')
     if falta:

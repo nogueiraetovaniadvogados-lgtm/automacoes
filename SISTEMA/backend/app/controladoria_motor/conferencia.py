@@ -152,8 +152,8 @@ _TABELA = {
         'ato nao sai (ou o feito e extinto, no caso de taxa judiciaria).',
         'EMITIR GUIA', 'Advogada; financeiro paga', 1),
     'PROCESSO SIGILOSO': (
-        'Teor fora do DJEN: abrir os autos no sistema do tribunal antes de '
-        'classificar. Nunca fechar como ciencia.',
+        'SEGREDO DE JUSTICA - conferir nos autos. O DJEN so traz o aviso de sigilo: abrir os autos com o '
+        'certificado do advogado, ler o ato e lancar o prazo. Nunca fechar como ciencia.',
         'ACOMPANHAMENTO', 'Advogada abre os autos', 2),
     'DECISAO SEM TEOR NO DJEN': (
         'A publicacao traz prazo mas nao traz o teor da decisao: abrir os autos '

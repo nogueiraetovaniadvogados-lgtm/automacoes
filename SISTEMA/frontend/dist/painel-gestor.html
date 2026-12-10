@@ -1,0 +1,1291 @@
+<title>Nogueira &amp; Tovani · Painel do Gestor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Playfair+Display:wght@700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: painel do gestor (barra lateral azul-marinho com "ver como" e menu) + area principal.
+   Aba Agentes: escritorio em pixel art (canvas) com o feed ao vivo embaixo; quem e quem + ficha a direita. */
+:root{
+  --bg:#F1EEE8; --card:#FBFAF7; --ink:#1F2433; --muted:#6B7082; --line:#E2DCCF; --chip:#ECE7DC;
+  --accent:#26356E; --accent2:#A97A1F; --side:#22306A; --side2:#18224F; --side-ink:#DDE1EE;
+  --good:#2E7D5B; --warn:#A86B12; --crit:#C0432E; --focus:#3D55B0;
+  --f-display:"Playfair Display",Georgia,"Times New Roman",serif;
+  --f-body:Jost,"Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10152A; --card:#171E37; --ink:#E7E9F2; --muted:#9CA3BA; --line:#283152; --chip:#212A49;
+  --accent:#A9B8F6; --accent2:#D9B35E; --side:#0E1430; --side2:#0A0F25; --side-ink:#DDE1EE;
+  --good:#5CC08F; --warn:#E3A845; --crit:#F07D6A; --focus:#A9B8F6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10152A; --card:#171E37; --ink:#E7E9F2; --muted:#9CA3BA; --line:#283152; --chip:#212A49;
+  --accent:#A9B8F6; --accent2:#D9B35E; --side:#0E1430; --side2:#0A0F25; --side-ink:#DDE1EE;
+  --good:#5CC08F; --warn:#E3A845; --crit:#F07D6A; --focus:#A9B8F6; color-scheme:dark}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+h1,h2,h3{margin:0;font-family:var(--f-display);color:var(--accent);text-wrap:balance}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);gap:16px;max-width:1520px;margin:0 auto}
+/* barra lateral */
+.side{background:linear-gradient(180deg,var(--side),var(--side2));color:var(--side-ink);border-radius:16px;padding:20px 14px;
+  position:sticky;top:calc(16px + env(safe-area-inset-top,0px));align-self:start;display:flex;flex-direction:column;gap:18px;min-height:calc(100vh - 32px)}
+.marca{display:flex;gap:10px;align-items:center;padding:0 6px}
+.mono{width:38px;height:38px;border:1.5px solid #C9A24A;border-radius:50%;display:grid;place-items:center;font-family:var(--f-display);color:#E4C77E;font-size:15px;flex:none}
+.marca b{display:block;font-family:var(--f-display);font-size:15px;color:#fff;line-height:1.15}
+.marca span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#AEB5CC}
+.vercomo{display:flex;flex-direction:column;gap:6px}
+.rot{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#9EA6C2;padding:0 6px}
+.seg{display:grid;grid-template-columns:repeat(2,1fr);background:rgba(255,255,255,.07);border-radius:10px;padding:3px;gap:2px}
+.seg button{all:unset;cursor:pointer;text-align:center;font-size:12.5px;padding:6px 2px;border-radius:8px;color:#C9CEE0}
+.seg button[aria-pressed=true]{background:#fff;color:#1F2B5C;font-weight:600}
+.seg button:focus-visible{outline:2px solid #E4C77E}
+.quem{padding:10px 8px;border-radius:10px;background:rgba(255,255,255,.06);font-size:13px}
+.quem b{display:block;color:#fff;font-weight:600}
+.quem small{color:#AEB5CC}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:#DDE1EE;font-weight:500;font-size:14.5px}
+nav button:hover{background:rgba(255,255,255,.07)}
+nav button[aria-current=true]{background:rgba(228,199,126,.16);color:#fff}
+nav button:focus-visible{outline:2px solid #E4C77E}
+nav svg{width:18px;height:18px;flex:none}
+nav .vivo{margin-left:auto;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#8FE3B8;display:flex;align-items:center;gap:5px}
+nav .vivo::before{content:"";width:7px;height:7px;border-radius:50%;background:#5FD89A;animation:pulsa 1.6s infinite}
+@keyframes pulsa{50%{opacity:.35}}
+.side .pe{margin-top:auto;font-size:11.5px;color:#9EA6C2;border-top:1px solid rgba(255,255,255,.12);padding:12px 6px 0}
+/* area principal */
+main{min-width:0;display:flex;flex-direction:column;gap:16px}
+.topo{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px}
+.topo h1{font-size:28px;line-height:1.15}
+.topo p{margin:2px 0 0;color:var(--muted);max-width:62ch}
+.topo .dir{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.chip.proto{color:var(--accent2);background:color-mix(in srgb,var(--accent2) 13%,transparent)}
+.ctl{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:2px}
+.ctl button{all:unset;cursor:pointer;padding:5px 10px;border-radius:8px;font-size:13px;color:var(--muted)}
+.ctl button[aria-pressed=true]{background:var(--accent);color:var(--card);font-weight:600}
+.ctl button:focus-visible{outline:2px solid var(--focus)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;min-width:0}
+.card h3{font-size:17px}
+.card .sub{color:var(--muted);font-size:13px;margin:2px 0 10px}
+.numeros{display:flex;flex-wrap:wrap;gap:8px 28px;padding:12px 18px}
+.num{display:flex;align-items:baseline;gap:8px}
+.num b{font-family:var(--f-display);font-size:26px;color:var(--accent);font-variant-numeric:tabular-nums}
+.num span{color:var(--muted);font-size:13px}
+.num .pt{width:8px;height:8px;border-radius:50%;align-self:center}
+/* aba agentes */
+.agentes{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.esq{display:flex;flex-direction:column;gap:16px;min-width:0}
+.tela{padding:10px;background:#0B1222;border-color:#0B1222;position:relative}
+#office{display:block;width:100%;max-width:100%;aspect-ratio:480/270;image-rendering:pixelated;image-rendering:crisp-edges;border-radius:8px;cursor:default}
+#office.mao{cursor:pointer}
+.dica{position:absolute;pointer-events:none;background:#0B1222;color:#EEF1F6;border:1px solid #3A4C6B;font-size:12.5px;padding:5px 8px;border-radius:7px;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .12s}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 16px;color:#AEB7CC;font-size:12px;padding:10px 4px 2px}
+.legenda i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;max-height:300px;overflow:auto}
+.feed li{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:7px 2px;border-top:1px solid var(--line);font-size:13.5px}
+.feed li:first-child{border-top:0}
+.feed .q{width:9px;height:9px;border-radius:2px;align-self:center}
+.feed b{font-weight:600}
+.feed time{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;font-family:var(--f-mono)}
+.feed .orig{font-size:11px;color:var(--accent2);margin-left:6px}
+.dir-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.abas{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 -2px 8px;overflow-x:auto}
+.abas button{all:unset;cursor:pointer;padding:7px 9px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+.abas button[aria-selected=true]{color:var(--accent);border-color:var(--accent);font-weight:600}
+.abas button:focus-visible{outline:2px solid var(--focus)}
+.lista{display:flex;flex-direction:column;gap:2px;max-height:330px;overflow:auto}
+.it{all:unset;cursor:pointer;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;padding:6px;border-radius:10px}
+.it:hover{background:var(--chip)}
+.it[aria-current=true]{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.it:focus-visible{outline:2px solid var(--focus)}
+.it canvas,.it .ico{width:36px;height:36px;border-radius:8px;image-rendering:pixelated;display:block}
+.it .ico{display:grid;place-items:center;background:var(--chip);color:var(--accent)}
+.it .ico svg{width:20px;height:20px}
+.it .t{display:flex;flex-direction:column;min-width:0}
+.it .t b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .t small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:5px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none}
+.st.on::before{background:var(--good)}
+.st.mov::before{background:var(--warn)}
+.ficha .cab{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:10px}
+.ficha .cab canvas,.ficha .cab .ico{width:56px;height:56px;border-radius:10px;image-rendering:pixelated;display:block}
+.ficha .cab .ico{display:grid;place-items:center;background:var(--chip);color:var(--accent)}
+.ficha .cab .ico svg{width:28px;height:28px}
+.ficha h3{font-size:20px}
+.ficha dl{margin:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:7px 10px;font-size:13.5px}
+.ficha dt{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.ficha dd{margin:0;min-width:0}
+.ficha code{font-family:var(--f-mono);font-size:12px;background:var(--chip);padding:2px 6px;border-radius:5px;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tags .chip{font-size:11.5px}
+.tags button.chip{border:0;cursor:pointer}
+.btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:9px;background:var(--accent);color:var(--card);font-weight:600;font-size:13.5px}
+.btn.sec{background:var(--chip);color:var(--ink);font-weight:500}
+.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.btn:hover{filter:brightness(1.08)}
+.acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.nota{font-size:12.5px;color:var(--muted)}
+.comofunciona{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.comofunciona h4{margin:0 0 4px;font-size:14px;color:var(--ink)}
+.comofunciona p{margin:0;font-size:13.5px;color:var(--muted);max-width:60ch}
+/* mesa do usuario */
+.mesa{display:flex;flex-direction:column;gap:10px}
+.caso{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.caso b{font-size:15.5px}
+.caso .d{color:var(--muted);font-size:13px}
+.caso .d code{font-family:var(--f-mono);font-size:12px}
+.prazo{font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.prazo.crit{color:var(--crit);background:color-mix(in srgb,var(--crit) 12%,transparent)}
+.prazo.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.prazo.ok{color:var(--good);background:color-mix(in srgb,var(--good) 13%,transparent)}
+.caso .acoes{grid-column:1/-1;margin-top:4px}
+/* mesas reais (07/12/2026) */
+.form-pedido{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:8px}
+.form-pedido input,.form-pedido select{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0}
+.form-pedido .larga{grid-column:1/-1}
+.pedidos{list-style:none;margin:8px 0 0;padding:0}
+.pedidos li{padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.pedidos code,.caso code{font-family:var(--f-mono);font-size:12px;word-break:break-all}
+.det{grid-column:1/-1;font-size:13px;color:var(--muted);background:var(--chip);border-radius:8px;padding:8px 10px}
+.det ul{margin:4px 0 0;padding-left:18px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+/* numeros reais do Instagram (07/12/2026) */
+.ig-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.ig-kpi .r{font-size:12.5px;color:var(--muted)}
+.ig-kpi .v{font-family:var(--f-display);font-size:34px;color:var(--accent);line-height:1.15;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.ig-kpi .d{font-size:12.5px;color:var(--muted)}
+.ig-posts{width:100%;border-collapse:collapse;font-size:13.5px}
+.ig-posts th,.ig-posts td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+.ig-posts th{font-size:12px;color:var(--muted);font-weight:500}
+.ig-posts td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ig-real{display:inline-block;font-size:11.5px;font-weight:600;color:var(--good);background:color-mix(in srgb,var(--good) 13%,transparent);padding:2px 9px;border-radius:99px;margin-left:8px;vertical-align:middle}
+/* inicio do gestor */
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);border-top:0;font-weight:500}
+.tab-wrap{overflow-x:auto}
+.agora{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.agora li{display:flex;gap:8px;align-items:baseline}
+.agora .q{width:9px;height:9px;border-radius:2px;flex:none;align-self:center}
+.toast{position:fixed;right:max(16px,calc(env(safe-area-inset-right,0px) + 16px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:#0B1222;color:#EEF1F6;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;max-width:min(440px,calc(100vw - 32px));box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:14px;z-index:30}
+.toast button{all:unset;cursor:pointer;color:#E4C77E;font-weight:600;white-space:nowrap}
+@media (max-width:1180px){.agentes{grid-template-columns:1fr}.comofunciona{grid-template-columns:1fr}}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:relative;top:0;min-height:0}
+  nav{flex-direction:row;overflow-x:auto}
+  nav button{white-space:nowrap}
+  .side .pe{display:none}
+  .g2{grid-template-columns:1fr}
+  .side,.app>main{min-width:0}
+}
+@media (prefers-reduced-motion: reduce){nav .vivo::before{animation:none}}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <div class="marca"><div class="mono" aria-hidden="true">NT</div><div><b>Nogueira &amp; Tovani</b><span>Sociedade de Advogados</span></div></div>
+    <div class="vercomo">
+      <div class="rot" id="rot-ver">Ver como</div>
+      <div class="seg" role="group" aria-labelledby="rot-ver">
+        <button id="r-gestor" data-role="gestor" aria-pressed="true">Gestor</button>
+        <button id="r-juridico" data-role="juridico" aria-pressed="false">Jurídico</button>
+        <button id="r-financeiro" data-role="financeiro" aria-pressed="false">Financeiro</button>
+        <button id="r-marketing" data-role="marketing" aria-pressed="false">Marketing</button>
+      </div>
+      <div class="quem" id="quem"></div>
+    </div>
+    <nav id="nav" aria-label="Menu"></nav>
+    <div class="pe">Ao vivo: cada movimento vem do registro real de um robô ou agente do escritório. O que ainda não está ligado aparece assim, sem inventar.</div>
+  </aside>
+
+  <main>
+    <!-- ===================== MEUS AGENTES ===================== -->
+    <section id="v-agentes">
+      <div class="topo">
+        <div>
+          <h1 id="ag-titulo">Meus agentes trabalhando</h1>
+          <p id="ag-sub">Tudo o que roda no back-end do escritório, ao vivo: agentes com personalidade, robôs agendados, skills e os documentos que eles leem.</p>
+        </div>
+        <div class="dir">
+          <span class="chip proto" id="selo-real">Ao vivo · dados do escritório</span>
+          <div class="ctl" role="group" aria-label="Velocidade">
+            <button id="vel-1" data-vel="1" aria-pressed="true">1x</button>
+            <button id="vel-2" data-vel="2" aria-pressed="false">2x</button>
+            <button id="vel-4" data-vel="4" aria-pressed="false">4x</button>
+          </div>
+          <button class="btn sec" id="pausar">Pausar</button>
+        </div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="agentes">
+        <div class="esq">
+          <div class="card numeros" aria-live="off">
+            <div class="num"><span class="pt" style="background:#5FD89A"></span><b id="c-trab">0</b><span>agentes trabalhando</span></div>
+            <div class="num"><span class="pt" style="background:#8A94A6"></span><b id="c-desc">0</b><span>descansando</span></div>
+            <div class="num"><span class="pt" style="background:#7CF2D0"></span><b id="c-robos">0</b><span>robôs em rota</span></div>
+            <div class="num"><span class="pt" style="background:#E4C77E"></span><b id="c-feito">0</b><span>registros hoje</span></div>
+          </div>
+          <div class="card tela">
+            <canvas id="office" width="960" height="540" role="img" aria-label="Escritório em pixel art com os agentes e robôs do escritório se movendo conforme as automações rodam"></canvas>
+            <div class="dica" id="dica"></div>
+            <div class="legenda">
+              <span><i style="background:#4C6FD8"></i>Pessoa = agente (skill do Claude Code)</span>
+              <span><i style="background:#7CF2D0"></i>Robô = rotina do Agendador do Windows (SYNC/*.py)</span>
+              <span><i style="background:#E0782E"></i>Porta = ferramenta que o cliente já usa (gestão, disparador, financeiro)</span>
+              <span><i style="background:#C9A15A"></i>Estante = POPs e regras (.md)</span>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Ao vivo</h3>
+            <div class="sub">O que os robôs e agentes registraram nas últimas 48 horas, com a hora real.</div>
+            <p class="nota" id="aviso-maquina" hidden style="margin:0 0 8px"></p>
+            <ul class="feed" id="feed"></ul>
+          </div>
+        </div>
+        <div class="dir-col">
+          <div class="card">
+            <h3>Quem é quem</h3>
+            <div class="sub" id="quem-sub">Clique em alguém no escritório ou na lista.</div>
+            <div class="abas" role="tablist" aria-label="Tipo">
+              <button role="tab" id="t-agentes" data-tab="agentes" aria-selected="true">Agentes</button>
+              <button role="tab" id="t-robos" data-tab="robos" aria-selected="false">Robôs</button>
+              <button role="tab" id="t-skills" data-tab="skills" aria-selected="false">Skills</button>
+              <button role="tab" id="t-docs" data-tab="docs" aria-selected="false">Conhecimento</button>
+            </div>
+            <div class="lista" id="lista" role="tabpanel"></div>
+          </div>
+          <div class="card ficha" id="ficha"></div>
+        </div>
+      </div>
+      <div style="height:16px"></div>
+      <div class="card">
+        <h3>Como vai funcionar de verdade</h3>
+        <div class="sub">O que muda do protótipo para o painel no ar.</div>
+        <div class="comofunciona">
+          <div><h4>Um painel na frente do terminal</h4><p>Ninguém da equipe abre terminal. Cada botão roda, no servidor do escritório, um agente ou skill do Claude Code, seguindo o POP da casa. O painel não guarda lead nem conversa e não substitui o CRM: só aciona e mostra o que foi feito.</p></div>
+          <div><h4>Trabalha nas ferramentas do cliente</h4><p>A peça é lançada na ferramenta de gestão que o escritório já usa, e a mensagem sai pelo disparador dele. Trocar uma ferramenta por outra é trocar o conector, não o agente.</p></div>
+          <div><h4>Quem vê o quê</h4><p>O gestor vê o escritório inteiro e o Painel do Gestor. O usuário de cada departamento vê só a mesa dele e os agentes do departamento. Troque em "Ver como" para comparar.</p></div>
+        </div>
+        <div style="height:14px"></div>
+        <div class="tab-wrap"><table>
+          <thead><tr><th>Função</th><th>Neste escritório</th><th>Pode ser</th></tr></thead>
+          <tbody>
+            <tr><td>Gestão de processos e tarefas</td><td><b>ADVBOX</b> (migração para o Infinitum em andamento)</td><td>Infinitum, Astrea, Projuris ou outra com API</td></tr>
+            <tr><td>Disparador de mensagens</td><td><b>Infinitum</b> (a confirmar)</td><td>Atende Direito, Leader Hub, Datacrazy</td></tr>
+            <tr><td>Prazos e intimações</td><td><b>DJEN</b> pelas OABs do escritório</td><td>Sync (PDPJ)</td></tr>
+            <tr><td>Marketing</td><td><b>Instagram / Meta</b></td><td>Meta Ads, YouTube</td></tr>
+            <tr><td>Cobrança e nota fiscal</td><td><b>Asaas</b> (a confirmar)</td><td>Outro gateway com API</td></tr>
+            <tr><td>Documentos</td><td><b>Google Drive</b></td><td>OneDrive, SharePoint</td></tr>
+          </tbody>
+        </table></div>
+        <p class="nota" style="margin:12px 0 0">Cada linha vira uma porta no escritório dos agentes. Cada passo que você vê vem do registro real do robô (Agendador do Windows e logs) ou do agente (banco do sistema).</p>
+      </div>
+    </section>
+
+    <!-- ===================== INICIO (GESTOR) ===================== -->
+    <section id="v-inicio" hidden>
+      <div class="topo"><div><h1 id="ini-ola">Bom dia, Dr. Wagner.</h1><p>O que pede atenção hoje (controladoria e Infinitum) e o que os agentes estão fazendo agora.</p></div></div>
+      <div style="height:12px"></div>
+      <div class="card numeros">
+        <div class="num"><b id="ini-fatais">…</b><span>prazos fatais em até 2 dias</span></div>
+        <div class="num"><b id="ini-sem-card">…</b><span>publicações novas sem tarefa</span></div>
+        <div class="num"><b id="ini-atrasados">…</b><span>tarefas atrasadas</span></div>
+        <div class="num"><b id="ini-segredo">…</b><span>em segredo de justiça p/ conferir</span></div>
+      </div>
+      <div style="height:16px"></div>
+      <div class="g2">
+        <div class="card">
+          <h3>Agentes agora</h3>
+          <div class="sub">Quem está trabalhando neste momento.</div>
+          <ul class="agora" id="ini-agora"></ul>
+          <div class="acoes"><button class="btn" id="ini-abrir">Abrir o escritório</button></div>
+        </div>
+        <div class="card">
+          <h3>Quem vê o quê</h3>
+          <div class="sub">O painel de cada pessoa sai do mesmo back-end.</div>
+          <div class="tab-wrap"><table>
+            <thead><tr><th>Quem</th><th>Telas</th><th>Pode fazer pelo painel</th></tr></thead>
+            <tbody>
+              <tr><td><b>Gestor</b></td><td>Painel do Gestor inteiro e o escritório dos agentes</td><td>Tudo, e acompanha cada agente e robô</td></tr>
+              <tr><td><b>Jurídico</b></td><td>Minha mesa, prazos, clientes, agentes do jurídico</td><td>Produzir peça, ver a análise do prazo, pedir revisão</td></tr>
+              <tr><td><b>Financeiro</b></td><td>Minha mesa, cobranças, agentes do financeiro</td><td>Nada ainda: o Asaas não está ligado</td></tr>
+              <tr><td><b>Marketing</b></td><td>Minha mesa, números do Instagram, agentes do marketing</td><td>Roteiro, pauta, edição de vídeo, relatório do Instagram</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== MESA DO JURIDICO ===================== -->
+    <section id="v-mesa-jur" hidden>
+      <div class="topo"><div><h1>Minha mesa</h1><p>Publicações pendentes com a análise do motor da controladoria. "Produzir peça" põe na fila da rotina de peças; a minuta vai para a revisão do advogado no card do Infinitum. Nada é protocolado.</p></div></div>
+      <div style="height:12px"></div>
+      <div class="mesa" id="mesa-jur"></div>
+    </section>
+
+    <!-- ===================== MESA DO FINANCEIRO ===================== -->
+    <section id="v-mesa-fin" hidden>
+      <div class="topo"><div><h1>Minha mesa</h1><p>Cobranças, lembretes e notas fiscais pelo Asaas.</p></div></div>
+      <div style="height:12px"></div>
+      <div class="mesa" id="mesa-fin"></div>
+    </section>
+
+    <!-- ===================== MESA DO MARKETING ===================== -->
+    <section id="v-mesa-mkt" hidden>
+      <div class="topo"><div><h1>Minha mesa</h1><p>Cada pedido roda um agente do marketing (Claude Code da assinatura). Tudo sai como arquivo para aprovação, dentro do Provimento 205/2021 da OAB. Nada é publicado.</p></div></div>
+      <div style="height:12px"></div>
+      <div class="mesa" id="mesa-mkt"></div>
+    </section>
+
+    <!-- ===================== NUMEROS DO INSTAGRAM (dados reais) ===================== -->
+    <section id="v-marketing" hidden>
+      <div class="topo"><div><h1>Números do Instagram <span class="ig-real">dados reais</span></h1><p>Lidos da conta do escritório pela API da Meta, no servidor do escritório. Atualiza a cada 30 minutos. Nenhum número é estimado.</p></div></div>
+      <div style="height:12px"></div>
+      <div id="ig-corpo"><div class="card"><p class="nota" style="margin:0">Lendo o Instagram…</p></div></div>
+    </section>
+
+    <!-- ===================== OUTRAS ABAS ===================== -->
+    <section id="v-outra" hidden>
+      <div class="topo"><div><h1 id="outra-t">Processos</h1><p>Esta aba é preenchida pelo Painel do Gestor quando ligarmos as fontes do escritório: ADVBOX, DJEN, Instagram e financeiro.</p></div></div>
+      <div style="height:12px"></div>
+      <div class="card"><p class="nota" style="margin:0">Nesta demonstração estão montadas: <b>Meus agentes</b>, o <b>Início</b> do gestor e a <b>Minha mesa</b> do jurídico, do financeiro e do marketing. As outras abas entram com os dados reais.</p>
+        <div class="acoes"><button class="btn" id="outra-ir">Ver os agentes</button></div></div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+const REDUZ = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rndi = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const hora = () => new Date().toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
+
+// ======================================================== dados (reais: vem de /api/painel-gestor)
+
+const PORTAS = [
+  {id: "ADVBOX", cor: "#2F5FD0", esc: "#1C3B86", txt: "#FFFFFF"},
+  {id: "DJEN", cor: "#17917A", esc: "#0D5B4D", txt: "#FFFFFF"},
+  {id: "ASAAS", cor: "#6F4FD0", esc: "#45308A", txt: "#FFFFFF"},
+  {id: "INFINITUM", cor: "#E0782E", esc: "#8F4719", txt: "#FFFFFF"},
+  {id: "DRIVE", cor: "#E3B23C", esc: "#8A6912", txt: "#1B1B1B"},
+  {id: "META", cor: "#D94F7A", esc: "#8A2E4B", txt: "#FFFFFF"},
+].map((p, i) => ({...p, x: 256 + i * 37, w: 35, cx: 256 + i * 37 + 17}));
+const PORTA = Object.fromEntries(PORTAS.map(p => [p.id, p]));
+
+const DOCS = [
+  {nome: "DNA_ESCRITORIO.md", faz: "Regras da casa: áreas, estilo das peças, o que nunca fazer. Todo agente lê antes de começar.", arquivo: "SISTEMA/backend/app/juridico/DNA_ESCRITORIO.md", cor: "#C0432E"},
+  {nome: "Revisão de peças", faz: "Critérios objetivos da revisão (inicial, recursos e revisão integral) antes do advogado.", arquivo: ".claude/skills/revisao-integral/", cor: "#3D55B0"},
+  {nome: "Controladoria", faz: "Como ler a intimação, classificar o ato, calcular prazo fatal e interno e tratar processo em segredo de justiça.", arquivo: ".claude/skills/revisao-controladoria/", cor: "#7A4FD0"},
+  {nome: "Atendimento ao cliente", faz: "Status do processo em linguagem simples e pedido de documentos.", arquivo: "POP a montar com a equipe", cor: "#D9577B"},
+  {nome: "Marketing e Provimento 205", faz: "Tom do escritório, temas por área e os limites da OAB para publicidade.", arquivo: "POP a montar com a equipe", cor: "#E0782E"},
+  {nome: "Recursos trabalhistas", faz: "Roteiro do recurso ordinário, contrarrazões, embargos e razões finais.", arquivo: ".claude/skills/ro-recurso-ordinario/", cor: "#2E9A7E"},
+  {nome: "Contratação de colaborador", faz: "Checklist de documentos e contrato do colaborador.", arquivo: "POP a montar com a equipe", cor: "#5A6B8C"},
+  {nome: "Fechamento financeiro", faz: "Fechamento do mês e conferência das cobranças.", arquivo: "POP a montar com a equipe", cor: "#3E9B5B"},
+  {nome: "CLAUDE.md", faz: "Mapa do escritório para os agentes: quem é quem, onde fica cada coisa, o que nunca fazer.", arquivo: "CLAUDE.md", cor: "#B5872A"},
+  {nome: "Timbrado e modelos", faz: "Papel timbrado e peças-modelo, para a minuta sair no padrão do escritório.", arquivo: ".claude/skills/timbrado/", cor: "#8A6040"},
+];
+
+const SKILLS = [
+  {nome: "peticao-inicial-reclamante", faz: "Petição inicial trabalhista do reclamante.", arquivo: ".claude/skills/peticao-inicial-reclamante/", quem: ["lia"]},
+  {nome: "contestacao-reclamada", faz: "Contestação trabalhista do lado da empresa.", arquivo: ".claude/skills/contestacao-reclamada/", quem: ["lia"]},
+  {nome: "replica", faz: "Réplica à contestação.", arquivo: ".claude/skills/replica/", quem: ["lia"]},
+  {nome: "ro-recurso-ordinario", faz: "Recurso ordinário trabalhista.", arquivo: ".claude/skills/ro-recurso-ordinario/", quem: ["teo"]},
+  {nome: "contrarrazoes-ro", faz: "Contrarrazões ao recurso ordinário.", arquivo: ".claude/skills/contrarrazoes-ro/", quem: ["teo"]},
+  {nome: "embargos-declaracao", faz: "Embargos de declaração.", arquivo: ".claude/skills/embargos-declaracao/", quem: ["teo"]},
+  {nome: "razoes-finais", faz: "Razões finais.", arquivo: ".claude/skills/razoes-finais/", quem: ["teo"]},
+    {nome: "revisao-inicial / recursos / integral", faz: "Revisão objetiva da peça antes do advogado.", arquivo: ".claude/skills/revisao-*/", quem: ["nina"]},
+  {nome: "motor da controladoria", faz: "Classifica a publicação e calcula o prazo fatal e interno.", arquivo: "SISTEMA/backend/app/controladoria_motor/", quem: ["bento", "triagem"]},
+  {nome: "timbrado", faz: "Transforma a minuta em .docx no papel timbrado do escritório.", arquivo: ".claude/skills/timbrado/", quem: ["lia", "teo"]},
+  {nome: "mkt-roteiro / mkt-pauta", faz: "Roteiro, legenda, carrossel e pauta de conteúdo.", arquivo: ".claude/skills/mkt-roteiro/ + mkt-pauta/", quem: ["clara"]},
+  {nome: "mkt-video", faz: "Decupagem, legendas e textos na tela de um vídeo gravado.", arquivo: ".claude/skills/mkt-video/", quem: ["duda"]},
+  {nome: "mkt-revisao-oab", faz: "Confere o conteúdo contra o Provimento 205/2021 antes de entregar.", arquivo: ".claude/skills/mkt-revisao-oab/", quem: ["clara", "duda"]},
+  {nome: "Instagram (Meta)", faz: "Lê seguidores, alcance e desempenho dos posts (ligado em 07/12/2026).", arquivo: "INTEGRACOES/instagram_integration.py + skill mkt-instagram", quem: ["rui"]},
+];
+
+const DEPTO_NOME = {juridico: "Jurídico", atendimento: "Marketing", financeiro: "Financeiro", gestao: "Gestão"};
+
+// mesas: canto superior esquerdo do tampo
+const MESAS = {lia: [22, 100], teo: [104, 100], nina: [22, 150], bento: [104, 150], clara: [212, 100], duda: [270, 100], mel: [212, 150], rui: [270, 150]};
+const DESCANSO = [[182, 246, "sofa"], [206, 246, "sofa"], [230, 246, "sofa"], [262, 249, "sofa"], [292, 245, "cafe"], [311, 249, "cafe"], [281, 222, "celular"], [196, 214, "celular"]];
+const DOCAS = [[352, 128], [384, 128], [416, 128], [448, 128], [352, 172], [384, 172], [416, 172], [448, 172]];
+const RACK = [366, 402, 438];
+
+const AGENTES = [
+  {id: "lia", nome: "Lia", papel: "Peças trabalhistas", depto: "juridico", camisa: "#4C6FD8", pele: "#F1C7A3", cabelo: "#3A2416", acc: "oculos",
+    arquivo: "SYNC/controladoria_pecas.py + skills peticao-inicial-reclamante, contestacao-reclamada, replica, timbrado", quando: "Quando a controladoria põe uma peça na fila ou pelo botão Produzir peça",
+    faz: "Redige a minuta no padrão do escritório e deixa no card do Infinitum, na fase Revisão, para o advogado.", usa: ["DNA_ESCRITORIO.md", "timbrado", "DJEN", "INFINITUM"]},
+  {id: "teo", nome: "Téo", papel: "Recursos", depto: "juridico", camisa: "#2E9A7E", pele: "#C98E6A", cabelo: "#111111", acc: "barba",
+    arquivo: "SYNC/controladoria_pecas.py + skills ro-recurso-ordinario, contrarrazoes-ro, embargos-declaracao, razoes-finais", quando: "Quando a peça da fila é recurso, contrarrazões, embargos ou razões finais",
+    faz: "Redige recurso ordinário, contrarrazões, embargos de declaração e razões finais, para a revisão do advogado.", usa: ["Recursos trabalhistas", "timbrado", "DJEN"]},
+  {id: "nina", nome: "Nina", papel: "Revisão de peças", depto: "juridico", camisa: "#B5872A", pele: "#E8B48F", cabelo: "#6B3F1D", acc: "coque",
+    arquivo: ".claude/skills/revisao-integral", quando: "Sob demanda: Minha mesa do jurídico, Pedir revisão",
+    faz: "Revisa uma peça (.docx) com critérios objetivos e devolve o parecer com STATUS. Não altera a peça.", usa: ["Revisão de peças", "DNA_ESCRITORIO.md"]},
+  {id: "bento", nome: "Bento", papel: "Controladoria", depto: "juridico", camisa: "#7A4FD0", pele: "#8D5A3B", cabelo: "#0D0D0D", acc: "fone",
+    arquivo: "SYNC/controladoria_auto.py (tabela controladoria_auto_log)", quando: "Cada rodada da Triagem (a cada 30 min)",
+    faz: "Dá ciência no que não tem prazo para nós e cadastra o prazo do resto. Segredo de justiça vai marcado para conferir nos autos.", usa: ["Controladoria", "DJEN", "INFINITUM", "feriados de SP"]},
+  {id: "clara", nome: "Clara", papel: "Roteiro e pauta", depto: "atendimento", camisa: "#D9577B", pele: "#F4D2B4", cabelo: "#C9A15A", acc: "laco",
+    arquivo: ".claude/skills/mkt-roteiro + mkt-pauta + mkt-revisao-oab", quando: "Sob demanda: Minha mesa do marketing",
+    faz: "Escreve roteiro, legenda e carrossel e monta a pauta, dentro do Provimento 205. Entrega arquivo para aprovação.", usa: ["Marketing e Provimento 205", "Instagram (Meta)"]},
+  {id: "duda", nome: "Duda", papel: "Edição de vídeo", depto: "atendimento", camisa: "#E0782E", pele: "#E8B48F", cabelo: "#2B1B12", acc: "",
+    arquivo: ".claude/skills/mkt-video", quando: "Sob demanda: Minha mesa do marketing, com a transcrição do vídeo",
+    faz: "Faz a decupagem com os cortes, as legendas (.srt), os textos na tela e a legenda do post. O corte do arquivo ainda é na mão (sem ffmpeg).", usa: ["Marketing e Provimento 205"]},
+  {id: "mel", nome: "Mel", papel: "Financeiro", depto: "financeiro", camisa: "#3E9B5B", pele: "#B07A55", cabelo: "#2B1B12", acc: "oculos", desligado: true,
+    arquivo: "ainda não existe", quando: "Ainda não ligado: depende da aprovação do Asaas",
+    faz: "Vai gerar cobrança, conferir pagamento e cuidar da nota fiscal quando o Asaas for aprovado e ligado.", usa: ["Asaas", "Fechamento financeiro"]},
+  {id: "rui", nome: "Rui", papel: "Análise do Instagram", depto: "atendimento", camisa: "#5A6B8C", pele: "#F1C7A3", cabelo: "#4A3020", acc: "barba",
+    arquivo: "INTEGRACOES/instagram_integration.py + .claude/skills/mkt-instagram", quando: "Quando alguém abre os Números do Instagram e sob demanda (relatório)",
+    faz: "Lê seguidores, alcance e posts da @nogueiraetovani pela API da Meta e escreve o relatório, sem inventar número.", usa: ["Instagram (Meta)"]},
+];
+const ROBOS = [
+  {id: "vigia", nome: "Vigia", cor: "#17917A", depto: "juridico", arquivo: "SYNC/vigia_publicacoes.py", quando: "De hora em hora, das 7h às 21h",
+    faz: "Procura publicações e andamentos novos dos processos e abre card no Infinitum.", usa: ["DJEN", "SYNC"]},
+  {id: "triagem", nome: "Triagem", cor: "#8A6CE0", depto: "juridico", arquivo: "SYNC/controladoria_auto.py", quando: "A cada 30 min, das 7h às 20h30",
+    faz: "Passa cada publicação pendente pelo motor da controladoria e entrega para o Bento (ciência, prazo ou conferência humana).", usa: ["DJEN", "INFINITUM"]},
+  {id: "pecas", nome: "Peças", cor: "#4C6FD8", depto: "juridico", arquivo: "SYNC/controladoria_pecas.py", quando: "A cada 15 min, das 7h05 às 22h05",
+    faz: "Pega a peça mais urgente da fila e chama a Lia ou o Téo para redigir.", usa: ["DJEN", "Drive", "INFINITUM"]},
+  {id: "sync", nome: "Sync", cor: "#E0782E", depto: "gestao", arquivo: "SYNC/advbox_infinitum.py", quando: "Todo dia às 7h30",
+    faz: "Copia os processos e clientes do ADVBOX para o Infinitum durante a migração.", usa: ["ADVBOX", "INFINITUM"]},
+  {id: "capi", nome: "CAPI", cor: "#D94F7A", depto: "atendimento", arquivo: "SYNC/capi_infinitum.py", quando: "De hora em hora, das 7h17 às 23h17",
+    faz: "Manda ao Meta os eventos de conversão dos cards do Infinitum (lead, contrato) para os anúncios aprenderem.", usa: ["INFINITUM", "META"]},
+];
+
+// passos visuais de cada ator: [onde, balao, segundos]. O texto do feed vem do evento real.
+const ROTA_REAL = {
+  vigia: [["porta:DJEN", "DJEN", 4], ["rack", "CRUZANDO OAB", 3]],
+  triagem: [["porta:DJEN", "PUBLICACOES", 3], ["rack", "TRIAGEM", 3], ["porta:INFINITUM", "CARDS", 3]],
+  pecas: [["rack", "FILA DE PECAS", 3]],
+  sync: [["porta:ADVBOX", "ADVBOX", 3], ["rack", "CRUZANDO", 2.5], ["porta:INFINITUM", "INFINITUM", 3]],
+  capi: [["porta:INFINITUM", "CARDS", 3], ["porta:META", "PIXEL", 3]],
+  bento: [["porta:DJEN", "PUBLICACAO", 3], ["bib:2", "CONTROLADORIA", 2], ["mesa", "PRAZO", 4], ["porta:INFINITUM", "TAREFA", 3]],
+  lia: [["porta:DJEN", "AUTOS", 3], ["bib:0", "DNA ESCRITORIO", 2], ["mesa", "MINUTANDO", 6]],
+  teo: [["porta:DJEN", "SENTENCA", 3], ["bib:5", "RECURSOS", 2], ["mesa", "RECORRENDO", 6]],
+  nina: [["bib:1", "REVISAO", 2], ["mesa", "REVISANDO", 6]],
+  clara: [["bib:4", "PROVIMENTO 205", 2.5], ["mesa", "ROTEIRO", 6]],
+  duda: [["bib:4", "PROVIMENTO 205", 2], ["mesa", "EDITANDO", 6]],
+  rui: [["porta:META", "METRICAS", 4], ["mesa", "ANALISANDO", 4]],
+};
+function tarefaReal(a, titulo, revisao, loop) {
+  const passos = (ROTA_REAL[a.id] || [["mesa", "TRABALHANDO", 4]]).slice();
+  if (revisao) passos.push(["revisao", "P/ REVISAO", 2.5]);
+  return {titulo, passos, loop: !!loop};
+}
+
+// ======================================================== estado
+const ATORES = [];
+AGENTES.forEach((a, i) => ATORES.push({...a, tipo: "agente", i}));
+ROBOS.forEach((r, i) => ATORES.push({...r, tipo: "robo", i}));
+const ATOR = Object.fromEntries(ATORES.map(a => [a.id, a]));
+const FEITO = {juridico: 0, atendimento: 0, financeiro: 0, robos: 0};
+let feitoTotal = 0, vel = 1, pausado = false, sel = "a:lia", role = "gestor", deptos = null;
+const pacotes = [], confete = [];
+let papeis = 0, REAL = null, NOME_USUARIO = "Dr. Wagner";
+
+// ======================================================== canvas
+const W = 480, H = 270;
+const cv = $("#office");
+let g = cv.getContext("2d"), S = 2;
+const fundoCv = document.createElement("canvas");
+let fundoS = 0;
+function comCtx(ctx, s, fn) { const og = g, os = S; g = ctx; S = s; g.imageSmoothingEnabled = false; try { fn(); } finally { g = og; S = os; } }
+function R(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x) * S, Math.round(y) * S, Math.round(w) * S, Math.round(h) * S); }
+
+// fonte de pixel 3x5
+const FONTE = {
+  A:"010101111101101",B:"110101110101110",C:"011100100100011",D:"110101101101110",E:"111100110100111",F:"111100110100100",
+  G:"011100101101011",H:"101101111101101",I:"111010010010111",J:"001001001101010",K:"101101110101101",L:"100100100100111",
+  M:"101111111101101",N:"110101101101101",O:"010101101101010",P:"110101110100100",Q:"010101101110011",R:"110101110101101",
+  S:"011100010001110",T:"111010010010010",U:"101101101101111",V:"101101101101010",W:"101101111111101",X:"101101010101101",
+  Y:"101101010010010",Z:"111001010100111","0":"111101101101111","1":"010110010010111","2":"110001010100111","3":"110001010001110",
+  "4":"101101111001001","5":"111100110001110","6":"011100111101111","7":"111001010010010","8":"111101111101111","9":"111101111001110",
+  ".":"000000000000010",":":"000010000010000","-":"000000111000000","/":"001001010100100","!":"010010010000010","?":"110001010000010",
+  "%":"101001010100101","+":"000010111010000","(":"001010010010001",")":"100010010010100",",":"000000000010100",">":"100010001010100"," ":"000000000000000",
+};
+const limpa = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+const larg = t => limpa(t).length * 4 - 1;
+function TXT(t, x, y, cor, al) {
+  t = limpa(t); const w = t.length * 4 - 1;
+  let x0 = Math.round(al === "l" ? x : al === "r" ? x - w : x - w / 2);
+  g.fillStyle = cor;
+  for (const ch of t) { const f = FONTE[ch]; if (f) for (let i = 0; i < 15; i++) if (f[i] === "1") g.fillRect((x0 + i % 3) * S, (y + Math.floor(i / 3)) * S, S, S); x0 += 4; }
+}
+function balao(t, x, yBase, bg, fg) {
+  const w = larg(t) + 6, h = 9;
+  const bx = Math.round(Math.max(1, Math.min(W - w - 1, x - w / 2))), by = Math.round(yBase - h - 2);
+  R(bx, by, w, h, "#0B1222"); R(bx + 1, by + 1, w - 2, h - 2, bg);
+  R(Math.round(x) - 1, by + h, 3, 1, "#0B1222"); R(Math.round(x), by + h + 1, 1, 1, "#0B1222");
+  TXT(t, bx + 3, by + 2, fg, "l");
+}
+
+// estante: livros fixos (semente)
+let semente = 11; const srnd = () => (semente = (semente * 9301 + 49297) % 233280) / 233280;
+const CORES_LIVRO = ["#7C3A2D", "#2D4A7C", "#3B6B4A", "#8A6A2A", "#5A3D6B", "#2F5F5F", "#9A4A3A", "#3A3A5A"];
+const LIVROS_FUNDO = [], LIVRO_DOC = [];
+[12, 82].forEach((sx, estante) => {
+  for (let fila = 0; fila < 3; fila++) {
+    let x = sx + 4; const base = 211 + fila * 10; let k = 0;
+    while (x < sx + 60) {
+      const w = 3 + Math.floor(srnd() * 3), h = 6 + Math.floor(srnd() * 3);
+      if (x + w > sx + 60) break;
+      const ehDoc = fila === 0 && k % 2 === 1 && LIVRO_DOC.length < (estante + 1) * 5;
+      if (ehDoc) LIVRO_DOC.push({x, y: base - 8, w: 4, h: 8, cx: x + 2});
+      else LIVROS_FUNDO.push({x, y: base - h, w, h, c: CORES_LIVRO[Math.floor(srnd() * CORES_LIVRO.length)]});
+      x += (ehDoc ? 4 : w) + 1; k++;
+    }
+  }
+});
+
+function tapete(x, y, w, h, c1, c2) { R(x, y, w, h, c1); R(x + 3, y + 3, w - 6, h - 6, c2); }
+function fundo() {
+  // parede
+  R(0, 0, W, 62, "#1B2A47");
+  for (let x = 0; x < W; x += 20) R(x, 0, 1, 58, "#20314F");
+  R(0, 58, W, 4, "#121E35");
+  [8, 50, 92].forEach(x => R(x - 2, 8, 40, 34, "#0B172B"));
+  // quadro branco
+  R(164, 6, 86, 50, "#3A4C6B"); R(166, 8, 82, 46, "#EEF1F6");
+  TXT("HOJE NO ESCRITORIO", 207, 11, "#16263F");
+  R(170, 18, 74, 1, "#C9D2E0");
+  // portas das integracoes
+  PORTAS.forEach(p => {
+    R(p.x - 1, 15, p.w + 2, 45, "#0B172B"); R(p.x, 16, p.w, 44, p.esc);
+    R(p.x + 3, 19, p.w - 6, 17, "#00000030"); R(p.x + 3, 39, p.w - 6, 18, "#00000030");
+    R(p.x + p.w - 6, 38, 2, 3, "#E9D9A6");
+    R(p.x, 4, p.w, 9, p.cor); R(p.x, 12, p.w, 1, "#00000055");
+    TXT(p.id, p.cx + .5, 6, p.txt);
+  });
+  // piso
+  R(0, 62, W, H - 62, "#6B4A33");
+  for (let y = 62; y < H; y += 8) { const off = ((y - 62) / 8) % 2 ? 12 : 0; for (let x = -off; x < W; x += 24) { R(x, y, 24, 1, "#7D5A40"); R(x + 23, y, 1, 8, "#5A3D2A"); } }
+  R(0, 62, W, 3, "#00000033");
+  // zonas
+  tapete(8, 72, 190, 116, "#22365C", "#2A436F");
+  tapete(202, 72, 126, 116, "#3E2C54", "#4A3664");
+  TXT("JURIDICO", 13, 181, "#AFC0E2", "l");
+  TXT("MARKETING E FINANCEIRO", 207, 181, "#C9B6E2", "l");
+  R(334, 70, 142, 122, "#3E4552"); R(336, 72, 138, 118, "#4A5262");
+  for (let x = 336; x < 474; x += 8) { R(x, 72, 4, 2, "#E3B23C"); R(x + 4, 72, 4, 2, "#2A2F38"); R(x, 188, 4, 2, "#E3B23C"); R(x + 4, 188, 4, 2, "#2A2F38"); }
+  TXT("ROBOS", 340, 77, "#E3B23C", "l");
+  TXT("BASE DE RECARGA", 340, 84, "#9AA3B5", "l");
+  DOCAS.forEach(([x, y]) => { R(x - 10, y - 2, 20, 5, "#2A2F38"); R(x - 9, y - 1, 18, 3, "#353C48"); R(x - 11, y - 8, 2, 9, "#2A2F38"); });
+  // biblioteca, descanso, servidor
+  tapete(8, 198, 146, 68, "#3B2F25", "#46382B");
+  TXT("ESTANTE: POPS E REGRAS", 12, 260, "#D8C3A0", "l");
+  [12, 82].forEach(x => { R(x, 199, 64, 32, "#5A3D2A"); R(x + 2, 201, 60, 28, "#2E2016"); [210, 220, 230].forEach(y => R(x + 2, y, 60, 2, "#5A3D2A")); });
+  LIVROS_FUNDO.forEach(b => R(b.x, b.y, b.w, b.h, b.c));
+  tapete(158, 198, 178, 68, "#1F3A57", "#284A6E");
+  TXT("DESCANSO", 162, 260, "#B9CDE6", "l");
+  R(168, 222, 78, 9, "#6B4A86"); R(168, 230, 78, 14, "#5B3A73"); R(164, 226, 6, 20, "#6B4A86"); R(244, 226, 6, 20, "#6B4A86"); R(172, 241, 70, 3, "#47295C");
+  R(252, 234, 20, 14, "#7A5A3A"); R(250, 230, 24, 6, "#8A6A48"); R(252, 246, 3, 4, "#4A3020"); R(269, 246, 3, 4, "#4A3020");
+  R(298, 204, 20, 28, "#2B2F36"); R(300, 206, 16, 8, "#111"); R(304, 218, 8, 6, "#EAEFF6");
+  R(322, 202, 10, 30, "#D8E3F0"); R(323, 196, 8, 8, "#8EC5FF");
+  [[160, 202], [138, 70], [192, 70]].forEach(([x, y]) => { R(x, y + 10, 9, 9, "#8B5A3C"); R(x - 2, y, 5, 8, "#3E9B5B"); R(x + 4, y - 3, 5, 11, "#4DB36C"); R(x + 1, y + 3, 5, 8, "#2F7D48"); });
+  R(342, 198, 134, 68, "#262B35"); R(344, 200, 130, 64, "#2E3440");
+  TXT("SERVIDOR DO ESCRITORIO", 348, 260, "#9AA3B5", "l");
+  RACK.forEach(x => { R(x - 14, 202, 28, 46, "#161A22"); R(x - 12, 204, 24, 42, "#1F2530"); for (let y = 207; y < 244; y += 6) R(x - 10, y, 20, 4, "#2A313E"); });
+  // caixa de revisao
+  R(156, 120, 36, 4, "#A7794F"); R(156, 124, 36, 8, "#8A6040"); R(158, 132, 3, 8, "#5A3D2A"); R(187, 132, 3, 8, "#5A3D2A");
+  R(162, 114, 24, 6, "#3A4C6B"); R(163, 115, 22, 4, "#2C3A55");
+  TXT("REVISAO", 174, 126, "#F4E7CF");
+  // mesas
+  Object.entries(MESAS).forEach(([id, [x, y]]) => {
+    R(x + 11, y - 21, 22, 16, "#0B172B"); R(x + 12, y - 20, 20, 14, "#101C30"); R(x + 20, y - 5, 4, 3, "#0B172B");
+    R(x, y - 2, 44, 4, "#A7794F"); R(x, y + 2, 44, 8, "#8A6040"); R(x + 2, y + 10, 3, 8, "#5A3D2A"); R(x + 39, y + 10, 3, 8, "#5A3D2A");
+    R(x + 36, y - 5, 4, 4, "#EAEFF6"); R(x + 3, y - 4, 7, 3, "#F4F1D0");
+    R(x + 12, y + 3, 20, 7, "#5A3D2A"); TXT(ATOR[id].nome, x + 22, y + 4, "#F4E7CF");
+  });
+}
+
+function ceu() {
+  const h = new Date().getHours() + new Date().getMinutes() / 60;
+  if (h >= 6 && h < 17) return ["#8EC5FF", "#CFE6FF", false];
+  if (h >= 17 && h < 19) return ["#F2A65A", "#FFD39A", false];
+  return ["#0E1A3A", "#1E2F5E", true];
+}
+function cenarioVivo(t) {
+  const [c1, c2, noite] = ceu();
+  [8, 50, 92].forEach(x => {
+    R(x, 10, 36, 30, c1); R(x, 28, 36, 12, c2);
+    if (noite) { R(x + 7, 15, 1, 1, "#fff"); R(x + 26, 19, 1, 1, "#fff"); R(x + 27, 13, 4, 4, "#F4F1D0"); }
+    else { const nx = (x + t * .02) % 36; R(x + nx, 17, 9, 3, "#fff"); R(x + (nx + 18) % 36, 23, 6, 2, "#ffffffcc"); }
+    R(x + 17, 10, 2, 30, "#0B172B"); R(x, 24, 36, 2, "#0B172B");
+  });
+  // relogio
+  const ag = new Date(); R(136, 12, 22, 22, "#0B172B"); R(138, 14, 18, 18, "#EEF1F6");
+  const cx = 147, cy = 23, am = ag.getMinutes() / 60 * Math.PI * 2, ah = (ag.getHours() % 12 + ag.getMinutes() / 60) / 12 * Math.PI * 2;
+  g.strokeStyle = "#16263F"; g.lineWidth = S; g.beginPath();
+  g.moveTo(cx * S, cy * S); g.lineTo((cx + Math.sin(am) * 7) * S, (cy - Math.cos(am) * 7) * S);
+  g.moveTo(cx * S, cy * S); g.lineTo((cx + Math.sin(ah) * 4.5) * S, (cy - Math.cos(ah) * 4.5) * S); g.stroke();
+  TXT(hora(), 147, 38, "#CDD6E2");
+  // quadro: contagem do dia
+  [["JURIDICO", FEITO.juridico, "#3D55B0"], ["MARKETING", FEITO.atendimento, "#D9577B"], ["FINANCEIRO", FEITO.financeiro, "#3E9B5B"], ["ROBOS", FEITO.robos, "#17917A"]]
+    .forEach(([n, v, c], i) => { const y = 22 + i * 8; R(170, y, 4, 4, c); TXT(n, 177, y, "#16263F", "l"); TXT(String(v), 244, y, "#16263F", "r"); });
+  // portas abertas
+  const naPorta = {};
+  ATORES.forEach(a => { if (a.fazendo && a.fazendo.loc.tipo === "porta") naPorta[a.fazendo.loc.ref] = a; });
+  PORTAS.forEach(p => {
+    if (!naPorta[p.id]) return;
+    R(p.x + 2, 18, p.w - 4, 42, "#05080F");
+    g.globalAlpha = .35 + .15 * Math.sin(t / 8); R(p.x + 4, 20, p.w - 8, 40, p.cor); g.globalAlpha = 1;
+    for (let k = 0; k < 4; k++) R(p.x + 6 + ((k * 7 + Math.floor(t / 4)) % (p.w - 12)), 24 + k * 8, 2, 2, "#FFFFFF");
+  });
+  // monitores ligados
+  Object.entries(MESAS).forEach(([id, [x, y]]) => {
+    const a = ATOR[id];
+    if (!(a.fazendo && a.fazendo.loc.tipo === "mesa")) return;
+    g.globalAlpha = .16 + .08 * Math.sin(t / 10); R(x + 8, y - 24, 28, 22, a.camisa); g.globalAlpha = 1;
+    R(x + 12, y - 20, 20, 14, "#0E1D35");
+    for (let k = 0; k < 5; k++) { const l = (k + Math.floor(t / 8)) % 7; R(x + 14 + (l % 3) * 2, y - 18 + k * 2.6, 5 + (l * 5) % 10, 1, a.camisa); }
+    if (Math.floor(t / 15) % 2) R(x + 14, y - 8, 3, 1, "#EAEFF6");
+  });
+  // livros em leitura
+  ATORES.forEach(a => {
+    if (!(a.fazendo && a.fazendo.loc.tipo === "bib")) return;
+    const b = LIVRO_DOC[a.fazendo.loc.ref]; if (!b) return;
+    g.globalAlpha = .5 + .3 * Math.sin(t / 6); R(b.x - 1, b.y - 1, b.w + 2, b.h + 2, "#FFE9A8"); g.globalAlpha = 1;
+  });
+  LIVRO_DOC.forEach((b, i) => { const lendo = ATORES.some(a => a.fazendo && a.fazendo.loc.tipo === "bib" && a.fazendo.loc.ref === i);
+    R(b.x, lendo ? b.y - 2 : b.y, b.w, b.h, DOCS[i].cor); R(b.x + 1, (lendo ? b.y - 2 : b.y) + 2, 2, 1, "#FFFFFF88"); });
+  // servidor
+  const rackOcupado = ATORES.some(a => a.fazendo && a.fazendo.loc.tipo === "rack");
+  RACK.forEach((x, k) => { for (let y = 208; y < 244; y += 6) for (let j = 0; j < 3; j++) {
+    const on = rackOcupado ? Math.random() < .55 : ((Math.floor(t / 30) + j + y + k) % 5 === 0);
+    R(x - 8 + j * 4, y + 1, 2, 2, on ? (j === 2 ? "#F2C66D" : "#5FD89A") : "#33404F"); } });
+  // cafe
+  R(302, 208, 12, 4, Math.floor(t / 30) % 2 ? "#F07D70" : "#5FD89A");
+  // caixa de revisao: pilha de pecas
+  for (let k = 0; k < Math.min(papeis, 9); k++) R(165 + (k % 2), 113 - k, 18, 1, k % 2 ? "#F4F1D0" : "#E4DCC0");
+  // docas: luz de recarga
+  DOCAS.forEach(([x, y], i) => { const r = ATORES.find(a => a.tipo === "robo" && a.i === i);
+    const em = r && !r.tarefa; R(x - 11, y - 9, 2, 2, em ? (Math.floor(t / 20) % 2 ? "#5FD89A" : "#2E7D5B") : "#C0432E"); });
+}
+
+// ---------- bonequinho (agente) ----------
+function pessoa(a, x, y, pose, t) {
+  x = Math.round(x); y = Math.round(y);
+  const andando = pose === "andando" || pose === "andando-costas";
+  const costas = pose === "sentado" || pose === "costas" || pose === "andando-costas";
+  const pulo = pose === "festa" && !REDUZ ? -Math.round(Math.abs(Math.sin((t + a.i * 40) / 6)) * 4) : 0;
+  const yy = y + pulo;
+  g.globalAlpha *= .3; R(x - 5, y + 1, 10, 2, "#000"); g.globalAlpha /= .3;
+  if (pose === "sentado") { R(x - 7, y - 1, 14, 3, "#223B5E"); R(x - 1, y + 2, 2, 5, "#1A2F4D"); }
+  if (pose === "sofa") { R(x - 4, yy - 3, 3, 3, "#2A3A55"); R(x + 1, yy - 3, 3, 3, "#2A3A55"); }
+  else if (pose !== "sentado") {
+    const f = andando && !REDUZ ? Math.floor(t / 6) % 2 : 0;
+    R(x - 4, yy - 5, 3, 5 - f, "#2A3A55"); R(x + 1, yy - 5, 3, 4 + f, "#2A3A55");
+    R(x - 4, yy - 1 - f, 3, 1, "#0B172B"); R(x + 1, yy - (1 - f) - 1, 3, 1, "#0B172B");
+  }
+  const by = pose === "sentado" ? yy - 1 : pose === "sofa" ? yy - 3 : yy - 5;
+  R(x - 5, by - 8, 10, 8, a.camisa); if (!costas) R(x - 1, by - 8, 2, 3, "#ffffff55");
+  // bracos
+  if (pose === "festa") { const b = Math.floor(t / 5) % 2; R(x - 7, by - 12 - b, 2, 6, a.camisa); R(x + 5, by - 12 - (1 - b), 2, 6, a.camisa); R(x - 7, by - 14 - b, 2, 2, a.pele); R(x + 5, by - 14 - (1 - b), 2, 2, a.pele); }
+  else if (pose === "sentado") { const b = Math.floor(t / 4) % 2; R(x - 7, by - 10 - b, 3, 5, a.camisa); R(x + 4, by - 10 - (1 - b), 3, 5, a.camisa); R(x - 7, by - 12 - b, 3, 2, a.pele); R(x + 4, by - 12 - (1 - b), 3, 2, a.pele); }
+  else if (pose === "cafe") { R(x - 7, by - 7, 2, 6, a.camisa); R(x + 5, by - 8, 2, 4, a.camisa); R(x + 5, by - 10, 3, 3, "#EAEFF6"); if (Math.floor(t / 15) % 2) R(x + 6, by - 13, 1, 2, "#ffffff88"); }
+  else if (pose === "celular") { R(x - 6, by - 7, 2, 5, a.camisa); R(x + 4, by - 7, 2, 5, a.camisa); R(x - 2, by - 5, 4, 3, "#111"); R(x - 1, by - 4, 2, 1, Math.floor(t / 20) % 2 ? "#8EC5FF" : "#5FD89A"); }
+  else if (pose === "costas" && a.lendo) { R(x - 7, by - 10, 2, 6, a.camisa); R(x + 5, by - 10, 2, 6, a.camisa); R(x - 4, by - 14, 8, 4, "#F4F1D0"); R(x, by - 14, 1, 4, "#C9B98C"); }
+  else { R(x - 7, by - 7, 2, 7, a.camisa); R(x + 5, by - 7, 2, 7, a.camisa); }
+  // cabeca
+  const hx = x - 4, hy = by - 16 + (pose === "sofa" ? 1 : 0);
+  if (costas) {
+    R(hx, hy, 8, 8, a.cabelo); R(hx + 1, hy + 6, 6, 2, a.pele); R(hx - 1, hy + 2, 1, 3, a.pele); R(hx + 8, hy + 2, 1, 3, a.pele);
+    if (a.acc === "coque") R(hx + 2, hy - 3, 4, 3, a.cabelo);
+    if (a.acc === "laco") { R(hx + 2, hy + 1, 4, 2, "#F2C66D"); }
+    if (a.acc === "fone") { R(hx - 1, hy - 1, 10, 1, "#1B1B1B"); R(hx - 2, hy + 2, 2, 3, "#1B1B1B"); R(hx + 8, hy + 2, 2, 3, "#1B1B1B"); }
+    return;
+  }
+  R(hx, hy, 8, 8, a.pele); R(hx, hy - 1, 8, 3, a.cabelo); R(hx - 1, hy, 1, 4, a.cabelo); R(hx + 8, hy, 1, 3, a.cabelo);
+  if (a.acc === "coque") R(hx + 2, hy - 4, 4, 3, a.cabelo);
+  if (a.acc === "laco") { R(hx + 6, hy - 2, 3, 2, "#F2C66D"); R(hx + 7, hy - 1, 1, 1, "#C98E1F"); }
+  if (a.acc === "barba") R(hx, hy + 6, 8, 2, a.cabelo);
+  if (a.acc === "fone") { R(hx - 1, hy - 2, 10, 1, "#1B1B1B"); R(hx - 2, hy + 2, 2, 3, "#1B1B1B"); R(hx + 8, hy + 2, 2, 3, "#1B1B1B"); }
+  if (pose === "sofa") { R(hx + 1, hy + 4, 2, 1, "#07101F"); R(hx + 5, hy + 4, 2, 1, "#07101F"); }
+  else {
+    const pisca = (t + a.i * 37) % 190 < 6;
+    R(hx + 2, hy + 3, 1, pisca ? 1 : 2, "#07101F"); R(hx + 5, hy + 3, 1, pisca ? 1 : 2, "#07101F");
+    if (a.acc === "oculos") { R(hx + 1, hy + 3, 3, 1, "#1B1B1B"); R(hx + 4, hy + 3, 3, 1, "#1B1B1B"); }
+    R(hx + 3, hy + 6, 2, 1, a.acc === "barba" ? "#2A1A10" : "#07101F55");
+  }
+}
+
+// ---------- robozinho ----------
+function robo(r, x, y, estado, t) {
+  x = Math.round(x); y = Math.round(y);
+  const mexe = (estado === "andando" && !REDUZ) ? Math.round(Math.sin(t / 3)) : 0;
+  const yy = y + mexe, dormindo = estado === "carregando";
+  g.globalAlpha *= .3; R(x - 6, y + 1, 12, 2, "#000"); g.globalAlpha /= .3;
+  R(x - 6, yy - 3, 12, 3, "#2B2F36"); R(x - 5, yy - 1, 3, 1, "#111"); R(x + 2, yy - 1, 3, 1, "#111");
+  R(x - 6, yy - 11, 12, 8, r.cor); R(x - 6, yy - 11, 12, 1, "#ffffff55"); R(x - 2, yy - 9, 4, 3, "#0B1222");
+  R(x - 1, yy - 8, 2, 1, dormindo ? "#33404F" : (Math.floor(t / 8) % 2 ? "#5FD89A" : "#F2C66D"));
+  // bracos
+  if (estado === "porta" || estado === "rack") { const b = Math.floor(t / 5) % 2; R(x - 8, yy - 12 - b, 2, 5, "#8A94A6"); R(x + 6, yy - 12 - (1 - b), 2, 5, "#8A94A6"); }
+  else { R(x - 8, yy - 10, 2, 5, "#8A94A6"); R(x + 6, yy - 10, 2, 5, "#8A94A6"); }
+  // cabeca
+  R(x - 5, yy - 18, 10, 7, "#D8E0EC"); R(x - 4, yy - 17, 8, 5, "#0E1D35");
+  if (dormindo) { R(x - 3, yy - 15, 2, 1, "#5A6A80"); R(x + 1, yy - 15, 2, 1, "#5A6A80"); }
+  else { const pisca = (t + r.i * 29) % 160 < 5; R(x - 3, yy - 16, 2, pisca ? 1 : 2, "#7CF2D0"); R(x + 1, yy - 16, 2, pisca ? 1 : 2, "#7CF2D0"); }
+  R(x, yy - 21, 1, 3, "#8A94A6");
+  R(x - 1, yy - 23, 3, 2, dormindo ? "#4A5262" : (Math.floor(t / 10) % 2 ? "#FF5A4E" : "#FFB0A8"));
+  if (r.carga) { R(x + 4, yy - 22, 4, 4, r.carga); R(x + 5, yy - 21, 2, 2, "#FFFFFF"); }
+}
+
+// ======================================================== rotas e locais
+function L(x, y, o = {}) { return {x, y, lx: o.lx ?? null, top: !!o.top, tipo: o.tipo || "", ref: o.ref, pose: o.pose}; }
+function casa(a) {
+  if (a.tipo === "robo") { const [x, y] = DOCAS[a.i]; return L(x, y, {lx: x - 16, tipo: "doca"}); }
+  const [x, y, pose] = DESCANSO[a.i]; return L(x, y, {tipo: "descanso", pose});
+}
+function local(a, chave) {
+  const [tp, ref] = chave.split(":");
+  if (tp === "mesa") { const [x, y] = MESAS[a.id]; return L(x + 22, y + 18, {lx: x - 7, tipo: "mesa"}); }
+  if (tp === "porta") { const p = PORTA[ref]; return L(p.cx + rndi(-7, 7), 63, {top: true, tipo: "porta", ref}); }
+  if (tp === "bib") { const i = +ref, b = LIVRO_DOC[i]; return L(b.cx, 242, {tipo: "bib", ref: i}); }
+  if (tp === "revisao") return L(174 + rndi(-8, 8), 148, {tipo: "revisao"});
+  if (tp === "rack") return L(pick(RACK) + rndi(-4, 4), 262, {tipo: "rack"});
+  return casa(a);
+}
+function rota(a, b) {
+  if (a.top && b.top) return [[a.x, 66], [b.x, 66], [b.x, b.y]];
+  const p = [];
+  if (a.top) p.push([a.x, 66], [330, 66], [330, 194]);
+  else { if (a.lx != null) p.push([a.lx, a.y]); p.push([a.lx ?? a.x, 194]); }
+  if (b.top) p.push([330, 194], [330, 66], [b.x, 66], [b.x, b.y]);
+  else { p.push([b.lx ?? b.x, 194]); if (b.lx != null) p.push([b.lx, b.y]); p.push([b.x, b.y]); }
+  return p;
+}
+function poseEm(a, loc) {
+  if (a.tipo === "robo") return loc.tipo === "doca" ? "carregando" : loc.tipo === "rack" ? "rack" : loc.tipo === "porta" ? "porta" : "parado";
+  if (loc.tipo === "mesa") return "sentado";
+  if (loc.tipo === "bib" || loc.tipo === "porta") return "costas";
+  if (loc.tipo === "revisao") return "festa";
+  if (loc.tipo === "descanso") return loc.pose;
+  return "parado";
+}
+function irPara(a, loc, aoChegar) {
+  a.rota = REDUZ ? [] : rota(a.loc, loc);
+  a.alvo = loc; a.aoChegar = aoChegar; a.lendo = loc.tipo === "bib";
+  if (REDUZ || !a.rota.length) { a.x = loc.x; a.y = loc.y; chegou(a); }
+}
+function chegou(a) {
+  a.loc = a.alvo; a.pose = poseEm(a, a.loc); a.andando = false;
+  const cb = a.aoChegar; a.aoChegar = null; if (cb) cb();
+}
+
+// ======================================================== tarefas
+function acionar(a, t) {
+  if (a.desligado) return "desligado";
+  if (a.tarefa) { if (a.fila.length < 2) a.fila.push(t); return "fila"; }
+  comecar(a, t); return "ok";
+}
+function comecar(a, t) {
+  a.tarefa = t; a.passo = -1; a.inicio = performance.now();
+  proximo(a);
+}
+function proximo(a) {
+  a.passo++; a.fazendo = null;
+  const p = a.tarefa.passos[a.passo];
+  if (!p) return concluir(a);
+  const loc = local(a, p[0]);
+  irPara(a, loc, () => {
+    a.fazendo = {txt: p[1], resta: p[2], loc};
+    if (loc.tipo === "revisao") { papeis++; soltaConfete(a.x, a.y - 20); }
+    if (loc.tipo === "porta") a.carga = PORTA[loc.ref].cor;
+    if (p[3]) addFeed(a, p[3]);
+  });
+}
+function concluir(a) {
+  a.carga = null;
+  const t = a.tarefa; a.tarefa = null; a.fazendo = null;
+  if (t.loop && a.ocupadoReal) return comecar(a, tarefaReal(a, a.ocupadoReal, false, true));
+  if (a.fila.length) return comecar(a, a.fila.shift());
+  irPara(a, casa(a), null);
+}
+
+// ======================================================== confete e pacotes
+function soltaConfete(x, y) { if (REDUZ) return; for (let i = 0; i < 22; i++) confete.push({x, y, vx: (Math.random() - .5) * 2, vy: -Math.random() * 2.4 - .6, c: ["#74A2F0", "#EAB354", "#74C99F", "#B690EA", "#F07D70", "#46BDB4"][i % 6], v: 80}); }
+
+// ======================================================== loop
+ATORES.forEach(a => { const c = casa(a); Object.assign(a, {x: c.x, y: c.y, loc: c, alvo: c, rota: [], fila: [], tarefa: null, fazendo: null, pose: poseEm(a, c), feitos: 0, ultima: "", ocupadoReal: null}); });
+// sem sorteio: quem se move e quem tem registro real (ver carregarReal)
+function automatico() {}
+function atualizar(dt) {
+  automatico(dt);
+  const v = 46 * dt;
+  ATORES.forEach(a => {
+    if (a.rota.length) {
+      const [tx, ty] = a.rota[0], dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
+      if (d <= v) { a.x = tx; a.y = ty; a.rota.shift(); if (!a.rota.length) chegou(a); }
+      else { a.x += dx / d * v; a.y += dy / d * v; a.andando = true; a.subindo = dy < 0 && Math.abs(dy) > Math.abs(dx); a.pose = "andando"; }
+    } else if (a.fazendo) {
+      a.fazendo.resta -= dt;
+      if (a.fazendo.loc.tipo === "porta" && Math.random() < dt * 1.6) { const p = PORTA[a.fazendo.loc.ref]; const ida = Math.random() < .5;
+        pacotes.push({x0: ida ? a.x : p.cx, y0: ida ? a.y - 14 : 34, x1: ida ? p.cx : a.x, y1: ida ? 34 : a.y - 14, k: 0, c: p.cor}); }
+      if (a.fazendo.resta <= 0) proximo(a);
+    }
+  });
+  for (let i = pacotes.length - 1; i >= 0; i--) { pacotes[i].k += dt * 1.4; if (pacotes[i].k >= 1) pacotes.splice(i, 1); }
+}
+function visivel(a) { return !deptos || deptos.includes(a.depto); }
+function desenhar(t) {
+  g.imageSmoothingEnabled = false;
+  g.drawImage(fundoCv, 0, 0);
+  cenarioVivo(t);
+  const lista = ATORES.slice().sort((a, b) => a.y - b.y);
+  lista.forEach(a => {
+    g.globalAlpha = visivel(a) ? 1 : .28;
+    if (a.tipo === "robo") robo(a, a.x, a.y, a.rota.length ? "andando" : a.pose, t);
+    else pessoa(a, a.x, a.y, a.rota.length ? (a.subindo ? "andando-costas" : "andando") : a.pose, t);
+    g.globalAlpha = 1;
+  });
+  pacotes.forEach(p => { const x = p.x0 + (p.x1 - p.x0) * p.k, y = p.y0 + (p.y1 - p.y0) * p.k - Math.sin(p.k * Math.PI) * 8; R(x - 1, y - 1, 3, 3, p.c); R(x, y, 1, 1, "#FFFFFF"); });
+  // baloes e nomes
+  lista.forEach(a => {
+    if (!visivel(a)) return;
+    const topo = a.tipo === "robo" ? a.y - 25 : a.y - (a.pose === "sentado" ? 18 : a.pose === "sofa" ? 23 : 27) - (a.pose === "festa" ? 4 : 0);
+    const escolhido = sel === (a.tipo === "robo" ? "r:" : "a:") + a.id;
+    if (a.fazendo) balao(a.fazendo.txt, a.x, topo, a.tipo === "robo" ? "#CFF7EA" : "#FFFFFF", "#0B1222");
+    else if (!a.tarefa && (a.pose === "sofa" || a.pose === "carregando")) {
+      const f = Math.floor(t / 25) % 3;
+      for (let k = 0; k <= f; k++) TXT("Z", a.x + 4 + k * 3, topo - 2 - k * 4, "#B9CDE6", "l");
+    }
+    else if (escolhido && a.tarefa) balao("A CAMINHO", a.x, topo, "#FFE9A8", "#0B1222");
+    if (a.pose !== "sentado" || a.rota.length) TXT(a.nome, a.x, a.y + 3, escolhido ? "#FFE36E" : "#EAEFF6");
+    if (escolhido) { const b = REDUZ ? 0 : Math.round(Math.sin(t / 8) * 1.5); const yy = topo - (a.fazendo ? 14 : 6) + b; R(a.x - 3, yy, 7, 1, "#FFE36E"); R(a.x - 2, yy + 1, 5, 1, "#FFE36E"); R(a.x - 1, yy + 2, 3, 1, "#FFE36E"); R(a.x, yy + 3, 1, 1, "#FFE36E"); }
+  });
+  for (let i = confete.length - 1; i >= 0; i--) { const c = confete[i]; c.x += c.vx; c.y += c.vy; c.vy += .06; c.v--; R(c.x, c.y, 2, 2, c.c); if (c.v <= 0) confete.splice(i, 1); }
+}
+function preparar() {
+  const css = cv.clientWidth || 960;
+  const s = Math.max(1, Math.min(6, Math.ceil(css * (devicePixelRatio || 1) / W)));
+  if (s === fundoS) return;
+  S = s; fundoS = s; cv.width = W * s; cv.height = H * s; fundoCv.width = W * s; fundoCv.height = H * s;
+  g = cv.getContext("2d");
+  comCtx(fundoCv.getContext("2d"), s, fundo);
+}
+addEventListener("resize", preparar);
+let tq = 0, tAnt = performance.now();
+function quadro(agora) {
+  const dt = Math.min(.1, (agora - tAnt) / 1000); tAnt = agora;
+  if (!pausado) { const passos = vel; for (let k = 0; k < passos; k++) atualizar(dt); tq += vel; }
+  if (!$("#v-agentes").hidden) { preparar(); desenhar(Math.floor(tq)); }
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(quadro);
+
+// ======================================================== interface: feed, numeros, lista, ficha
+const FEED = [];
+function addFeed(a, texto, orig, h) {
+  FEED.unshift({h: h || hora(), cor: a.tipo === "robo" ? a.cor : a.camisa, nome: a.nome, texto, orig: orig || "", depto: a.depto});
+  if (FEED.length > 60) FEED.pop();
+  feedSujo = true;
+}
+let feedSujo = true;
+function desenharFeed() {
+  if (!feedSujo) return; feedSujo = false;
+  const its = FEED.filter(f => !deptos || deptos.includes(f.depto)).slice(0, 40);
+  $("#feed").innerHTML = its.map(f => `<li><span class="q" style="background:${f.cor}"></span><span><b>${esc(f.nome)}</b> ${esc(f.texto)}${f.orig ? `<span class="orig">${esc(f.orig)}</span>` : ""}</span><time>${esc(f.h)}</time></li>`).join("")
+    || `<li><span></span><span class="nota">${REAL ? "Nenhum registro nas últimas 48 horas." : "Lendo o registro dos robôs e agentes…"}</span><span></span></li>`;
+}
+function statusDe(a) {
+  if (a.desligado) return ["Ainda não ligado", ""];
+  if (a.tipo === "robo" && REAL && !(REAL.robos[a.id] || {}).instalado) return ["Não roda neste computador", ""];
+  if (a.tipo === "robo" && REAL && (REAL.robos[a.id] || {}).desativado) return ["Desligado neste servidor", ""];
+  if (a.ocupadoReal) return [a.tipo === "robo" ? "Rodando agora" : "Trabalhando agora", "on"];
+  if (a.fazendo) return [a.tipo === "robo" ? `Rodando: ${a.fazendo.txt.toLowerCase()}` : `Trabalhando: ${a.fazendo.txt.toLowerCase()}`, "on"];
+  if (a.tarefa) return ["A caminho", "mov"];
+  return [a.tipo === "robo" ? "Na base, recarregando" : "Descansando", ""];
+}
+function numeros() {
+  const ag = ATORES.filter(a => a.tipo === "agente" && visivel(a)), rb = ATORES.filter(a => a.tipo === "robo" && visivel(a));
+  $("#c-trab").textContent = ag.filter(a => a.ocupadoReal).length;
+  $("#c-desc").textContent = ag.filter(a => !a.ocupadoReal && !a.desligado).length;
+  $("#c-robos").textContent = `${rb.filter(a => a.ocupadoReal).length}/${rb.length}`;
+  $("#c-feito").textContent = feitoTotal;
+}
+// retratos em pixel
+function retrato(a, tam) {
+  const c = document.createElement("canvas"); c.width = 24 * 3; c.height = 24 * 3; c.setAttribute("aria-hidden", "true");
+  comCtx(c.getContext("2d"), 3, () => {
+    R(0, 0, 24, 24, a.tipo === "robo" ? "#2E3440" : "#22365C");
+    R(0, 18, 24, 6, a.tipo === "robo" ? "#3E4552" : "#2A436F");
+    if (a.tipo === "robo") robo(a, 12, 23, "parado", 0); else pessoa(a, 12, 26, "parado", 0);
+  });
+  if (tam) { c.style.width = tam + "px"; c.style.height = tam + "px"; }
+  return c;
+}
+const IC = {
+  skill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>',
+};
+let aba = "agentes";
+function itensDaAba() {
+  if (aba === "agentes") return AGENTES.filter(visivel).map(a => ({k: "a:" + a.id, nome: a.nome, sub: `${a.papel} · ${DEPTO_NOME[a.depto]}`, ator: ATOR[a.id]}));
+  if (aba === "robos") return ROBOS.filter(visivel).map(r => ({k: "r:" + r.id, nome: r.nome, sub: r.quando, ator: ATOR[r.id]}));
+  if (aba === "skills") return SKILLS.filter(s => !deptos || s.quem.some(q => visivel(ATOR[q]))).map((s, i) => ({k: "s:" + SKILLS.indexOf(s), nome: s.nome, sub: "Usada por " + s.quem.map(q => ATOR[q].nome).join(", "), ico: IC.skill}));
+  return DOCS.map((d, i) => ({k: "d:" + i, nome: d.nome, sub: d.arquivo, ico: IC.doc, cor: d.cor}));
+}
+function desenharLista() {
+  const el = $("#lista"); el.innerHTML = "";
+  itensDaAba().forEach(it => {
+    const b = document.createElement("button"); b.className = "it"; b.id = "it-" + it.k.replace(":", "-"); b.dataset.k = it.k;
+    b.setAttribute("aria-current", String(sel === it.k));
+    if (it.ator) b.appendChild(retrato(it.ator)); else { const d = document.createElement("span"); d.className = "ico"; d.innerHTML = it.ico; if (it.cor) d.style.color = it.cor; b.appendChild(d); }
+    const t = document.createElement("span"); t.className = "t";
+    t.innerHTML = `<b>${esc(it.nome)}</b><small${it.ator ? ` class="st" data-st="${it.k}"` : ` data-sub="${it.k}"`}>${esc(it.sub)}</small>`;
+    b.appendChild(t);
+    b.onclick = () => selecionar(it.k);
+    el.appendChild(b);
+  });
+  atualizarStatusLista();
+}
+function atualizarStatusLista() {
+  document.querySelectorAll("#lista [data-st]").forEach(s => {
+    const a = ATOR[s.dataset.st.slice(2)]; const [txt, cls] = statusDe(a);
+    s.className = "st " + cls; s.textContent = txt;
+  });
+
+}
+function selecionar(k, rolar) {
+  sel = k;
+  const tp = k[0];
+  const alvoAba = tp === "a" ? "agentes" : tp === "r" ? "robos" : tp === "s" ? "skills" : "docs";
+  if (alvoAba !== aba) trocarAba(alvoAba); else document.querySelectorAll("#lista .it").forEach(b => b.setAttribute("aria-current", String(b.dataset.k === k)));
+  desenharFicha();
+  if (rolar) { const b = document.getElementById("it-" + k.replace(":", "-")); if (b) b.scrollIntoView({block: "nearest"}); }
+}
+function trocarAba(n) {
+  aba = n;
+  document.querySelectorAll(".abas button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === n)));
+  desenharLista();
+}
+document.querySelectorAll(".abas button").forEach(b => b.onclick = () => trocarAba(b.dataset.tab));
+
+function desenharFicha() {
+  const el = $("#ficha"); const [tp, id] = sel.split(":");
+  if (tp === "a" || tp === "r") {
+    const a = ATOR[id];
+    el.innerHTML = `<div class="cab"><span id="f-ret"></span><div><h3>${esc(a.nome)}</h3>
+      <div class="tags"><span class="chip">${a.tipo === "robo" ? "Robô agendado" : "Agente · " + esc(a.papel)}</span><span class="chip">${esc(DEPTO_NOME[a.depto])}</span></div></div></div>
+      <dl>
+        <dt>Agora</dt><dd><span class="st" id="f-st"></span></dd>
+        <dt>O que faz</dt><dd>${esc(a.faz)}</dd>
+        <dt>Quando</dt><dd>${esc(a.quando)}</dd>
+        <dt>No back-end</dt><dd><code>${esc(a.arquivo)}</code></dd>
+        <dt>Usa</dt><dd class="tags">${a.usa.map(u => `<span class="chip">${esc(u)}</span>`).join("")}</dd>
+        <dt>Hoje</dt><dd id="f-hoje"></dd>
+      </dl>
+      ${fichaAcao(a)}`;
+    $("#f-ret").appendChild(retrato(a, 56));
+    const fa = $("#f-acionar"); if (fa) fa.onclick = () => abrir(fa.dataset.v);
+    fichaViva();
+  } else if (tp === "s") {
+    const s = SKILLS[+id];
+    el.innerHTML = `<div class="cab"><span class="ico">${IC.skill}</span><div><h3>${esc(s.nome)}</h3><div class="tags"><span class="chip">Skill / ferramenta</span></div></div></div>
+      <dl><dt>O que faz</dt><dd>${esc(s.faz)}</dd><dt>No back-end</dt><dd><code>${esc(s.arquivo)}</code></dd>
+      <dt>Quem usa</dt><dd class="tags">${s.quem.map(q => `<button class="chip" data-sel="${ATOR[q].tipo === "robo" ? "r" : "a"}:${q}">${esc(ATOR[q].nome)}</button>`).join("")}</dd></dl>`;
+  } else {
+    const d = DOCS[+id];
+    const quem = AGENTES.filter(a => a.usa.some(u => d.nome.startsWith(u) || u === d.nome));
+    el.innerHTML = `<div class="cab"><span class="ico" style="color:${d.cor}">${IC.doc}</span><div><h3>${esc(d.nome)}</h3><div class="tags"><span class="chip">Documento (.md) na estante</span></div></div></div>
+      <dl><dt>O que é</dt><dd>${esc(d.faz)}</dd><dt>No back-end</dt><dd><code>${esc(d.arquivo)}</code></dd>
+      ${quem.length ? `<dt>Quem lê</dt><dd class="tags">${quem.map(a => `<button class="chip" data-sel="a:${a.id}">${esc(a.nome)}</button>`).join("")}</dd>` : ""}</dl>`;
+  }
+  el.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => selecionar(b.dataset.sel, true));
+}
+function fichaViva() {
+  const [tp, id] = sel.split(":");
+  if (tp === "a" || tp === "r") {
+    const a = ATOR[id], st = $("#f-st"); if (!st) return;
+    const [txt, cls] = statusDe(a); st.className = "st " + cls;
+    st.textContent = a.tarefa ? `${txt} (${a.tarefa.titulo})` : txt;
+    $("#f-hoje").textContent = `${a.feitos} tarefa${a.feitos === 1 ? "" : "s"} concluída${a.feitos === 1 ? "" : "s"}${a.ultima ? ". Última: " + a.ultima : ""}${a.fila.length ? `. Na fila: ${a.fila.length}` : ""}`;
+  }
+}
+
+// clique e dica no canvas
+function atorNoPonto(ev) {
+  const r = cv.getBoundingClientRect(); const mx = (ev.clientX - r.left) / r.width * W, my = (ev.clientY - r.top) / r.height * H;
+  let melhor = null, dm = 1e9;
+  ATORES.forEach(a => { if (!visivel(a)) return; const dx = Math.abs(mx - a.x), dy = my - a.y;
+    if (dx < 9 && dy > -26 && dy < 6) { const d = dx + Math.abs(dy + 10) * .5; if (d < dm) { dm = d; melhor = a; } } });
+  return melhor;
+}
+const dica = $("#dica");
+cv.addEventListener("mousemove", ev => {
+  const a = atorNoPonto(ev);
+  cv.classList.toggle("mao", !!a);
+  if (!a) { dica.style.opacity = 0; return; }
+  const r = cv.getBoundingClientRect(), pr = cv.parentElement.getBoundingClientRect();
+  dica.textContent = `${a.nome} · ${statusDe(a)[0]}`;
+  dica.style.left = (ev.clientX - pr.left) + "px"; dica.style.top = (ev.clientY - pr.top - 10) + "px"; dica.style.opacity = 1;
+});
+cv.addEventListener("mouseleave", () => { dica.style.opacity = 0; });
+cv.addEventListener("click", ev => { const a = atorNoPonto(ev); if (a) selecionar((a.tipo === "robo" ? "r:" : "a:") + a.id, true); });
+
+// controles
+document.querySelectorAll(".ctl button").forEach(b => b.onclick = () => { vel = +b.dataset.vel; document.querySelectorAll(".ctl button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); });
+$("#pausar").onclick = () => { pausado = !pausado; $("#pausar").textContent = pausado ? "Continuar" : "Pausar"; };
+
+// ======================================================== papeis (ver como) e telas
+const ICN = {
+  inicio: "M3 11l9-7 9 7M5 10v10h14V10", processos: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4", prazos: "M8 3v3M16 3v3M4 7h16v13H4zM8 12h3",
+  clientes: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5",
+  financeiro: "M4 7h16v10H4zM4 11h16M8 15h3", comercial: "M4 19V9M10 19V5M16 19v-7M21 19H3", equipe: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6",
+  agentes: "M7 9h10v9H7zM12 5v4M10 13h.01M14 13h.01M5 12v3M19 12v3M11 4h2", mesa: "M3 10h18M5 10v9M19 10v9M8 6h8v4H8z", cobrancas: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+};
+const MENU = {
+  gestor: [["inicio", "Início"], ["controladoria", "Controladoria", "prazos"], ["processos", "Processos"], ["clientes", "Clientes"], ["marketing", "Marketing", "comercial"], ["financeiro", "Financeiro"], ["equipe", "Equipe"], ["agentes", "Meus agentes"]],
+  juridico: [["mesa-jur", "Minha mesa", "mesa"], ["prazos", "Prazos"], ["clientes", "Clientes"], ["agentes", "Agentes do jurídico"]],
+  financeiro: [["mesa-fin", "Minha mesa", "mesa"], ["cobrancas", "Cobranças"], ["agentes", "Agentes do financeiro"]],
+  marketing: [["mesa-mkt", "Minha mesa", "mesa"], ["marketing", "Números do Instagram", "comercial"], ["agentes", "Agentes do marketing"]],
+};
+const QUEM = {
+  gestor: ["Dr. Wagner Nogueira", "Sócio gestor · vê tudo"],
+  juridico: ["Equipe do jurídico", "Usuário do jurídico"],
+  financeiro: ["Equipe do financeiro", "Usuário do financeiro"],
+  marketing: ["Equipe do marketing", "Usuário do marketing"],
+};
+let tela = "agentes";
+function desenharMenu() {
+  $("#nav").innerHTML = MENU[role].map(([k, t, ic]) => `<button data-v="${k}" aria-current="${k === tela}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${ICN[ic || k]}"/></svg>${esc(t)}${k === "agentes" ? '<span class="vivo">ao vivo</span>' : ""}</button>`).join("");
+  $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => abrir(b.dataset.v));
+  $("#quem").innerHTML = `<b>${esc(QUEM[role][0])}</b><small>${esc(QUEM[role][1])}</small>`;
+}
+function abrir(v) {
+  tela = v;
+  ["agentes", "inicio", "mesa-jur", "mesa-fin", "mesa-mkt", "marketing"].forEach(s => { $("#v-" + s).hidden = s !== v; });
+  $("#v-outra").hidden = ["agentes", "inicio", "mesa-jur", "mesa-fin", "mesa-mkt", "marketing"].includes(v);
+  if (!$("#v-outra").hidden) $("#outra-t").textContent = (MENU[role].find(m => m[0] === v) || [, "Tela"])[1];
+  desenharMenu();
+  if (v === "agentes") { fundoS = 0; feedSujo = true; desenharLista(); desenharFicha(); }
+  if (v === "inicio") { desenharInicio(); carregarInicio(); }
+  if (v === "marketing") desenharInstagram();
+  if (v === "mesa-jur") carregarMesaJur();
+  if (v === "mesa-mkt") desenharPedidos();
+  scrollTo({top: 0});
+}
+function trocarPapel(r) {
+  role = r;
+  deptos = r === "gestor" ? null : r === "juridico" ? ["juridico"] : r === "marketing" ? ["atendimento"] : ["financeiro"];
+  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.role === r)));
+  $("#ag-titulo").textContent = r === "gestor" ? "Meus agentes trabalhando" : r === "juridico" ? "Agentes do jurídico" : r === "marketing" ? "Agentes do marketing" : "Agentes do financeiro";
+  $("#ag-sub").textContent = r === "gestor" ? "Tudo o que roda no back-end do escritório, ao vivo: agentes com personalidade, robôs agendados, skills e os documentos que eles leem."
+    : "Os agentes e robôs que trabalham para o seu departamento. Os outros aparecem apagados.";
+  if (sel[0] === "a" || sel[0] === "r") { if (!visivel(ATOR[sel.slice(2)])) sel = r === "financeiro" ? "a:mel" : r === "marketing" ? "a:clara" : "a:lia"; }
+  aba = "agentes"; document.querySelectorAll(".abas button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === "agentes")));
+  feedSujo = true;
+  abrir(r === "gestor" ? "agentes" : r === "juridico" ? "mesa-jur" : r === "marketing" ? "mesa-mkt" : "mesa-fin");
+}
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => trocarPapel(b.dataset.role));
+$("#ini-abrir").onclick = () => abrir("agentes");
+$("#outra-ir").onclick = () => abrir("agentes");
+
+// Numeros do Instagram: le /api/campanhas/instagram do servidor do escritorio, com o login do sistema.
+function desenharInstagram() {
+  const alvo = $("#ig-corpo");
+  let token = "";
+  try { token = localStorage.getItem("esc_token") || ""; } catch (e) {}
+  const aviso = t => { alvo.innerHTML = `<div class="card"><p class="nota" style="margin:0">${t}</p></div>`; };
+  if (!token) { aviso('Entre no sistema do escritório para ver os números. <a href="/login">Fazer login</a>'); return; }
+  fetch("/api/campanhas/instagram", {headers: {Authorization: "Bearer " + token}})
+    .then(r => { if (r.status === 401) throw {login: true}; if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(g => {
+      const n = x => x == null ? "—" : Number(x).toLocaleString("pt-BR");
+      const dt = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "";
+      const card = (r, v, d) => `<div class="card ig-kpi"><div class="r">${esc(r)}</div><div class="v">${v}</div><div class="d">${esc(d || "")}</div></div>`;
+      const ganho = g.ganho_semana != null ? `${g.ganho_semana >= 0 ? "+" : ""}${n(g.ganho_semana)} desde ${dt(g.ganho_desde)}` : "o crescimento aparece depois de 7 dias de registro";
+      let h = `<div class="ig-kpis">` +
+        card("Seguidores" + (g.conta ? " · @" + g.conta : ""), n(g.seguidores), ganho) +
+        card("Posts nos últimos " + (g.periodo_dias || 7) + " dias", n(g.posts_periodo), g.posts_total != null ? n(g.posts_total) + " posts no perfil" : "") +
+        card("Alcance (" + (g.periodo_dias || 7) + " dias)", n(g.alcance), "contas únicas alcançadas") +
+        card("Visualizações (" + (g.periodo_dias || 7) + " dias)", n(g.visualizacoes), g.interacoes != null ? n(g.interacoes) + " interações" : "") + `</div>`;
+      const ps = g.posts || [];
+      h += `<div style="height:12px"></div><div class="card"><h3 style="font-size:18px;margin-bottom:8px">Posts da semana</h3>` + (ps.length
+        ? `<table class="ig-posts"><thead><tr><th>Data</th><th>Tipo</th><th>Legenda</th><th style="text-align:right">Curtidas</th><th style="text-align:right">Comentários</th></tr></thead><tbody>` +
+          ps.map(p => `<tr><td>${esc(dt(p.data))}</td><td>${esc(p.tipo || "")}</td><td>${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.legenda || "abrir")}</a>` : esc(p.legenda || "")}</td><td class="n">${n(p.curtidas)}</td><td class="n">${n(p.comentarios)}</td></tr>`).join("") + `</tbody></table>`
+        : `<p class="nota" style="margin:0">Nenhum post publicado nos últimos ${g.periodo_dias || 7} dias.</p>`) + `</div>`;
+      if ((g.faltando || []).length) h += `<div style="height:12px"></div><div class="card"><p class="nota" style="margin:0"><b>Números que ainda não chegam:</b> ${g.faltando.map(esc).join(" · ")}</p></div>`;
+      alvo.innerHTML = h;
+    })
+    .catch(e => aviso(e && e.login ? 'Sua sessão expirou. <a href="/login">Entrar de novo</a>' : "Não consegui ler o Instagram agora (" + esc(String(e && e.message || e)) + "). Tente de novo em alguns minutos."));
+}
+
+function desenharInicio() {
+  const h = new Date().getHours();
+  $("#ini-ola").textContent = `${h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"}, ${NOME_USUARIO}.`;
+  const ocup = ATORES.filter(a => a.ocupadoReal);
+  $("#ini-agora").innerHTML = ocup.slice(0, 8).map(a => `<li><span class="q" style="background:${a.tipo === "robo" ? a.cor : a.camisa}"></span><span><b>${esc(a.nome)}</b> ${esc(a.ocupadoReal)}</span></li>`).join("")
+    || `<li class="nota">${REAL ? "Ninguém trabalhando neste minuto." : "Lendo…"}${REAL && REAL.eventos.length ? " Último registro: " + esc(REAL.eventos[REAL.eventos.length - 1].hora) + " · " + esc((ATOR[REAL.eventos[REAL.eventos.length - 1].ator] || {}).nome || "") + " " + esc(REAL.eventos[REAL.eventos.length - 1].texto) : ""}</li>`;
+}
+let iniLido = 0;
+function carregarInicio() {
+  if (Date.now() - iniLido < 60000) return; iniLido = Date.now();
+  api("/api/controladoria/painel").then(d => {
+    const r = d.resumo || {};
+    const v = (id, x) => { $(id).textContent = x == null ? "—" : x; };
+    v("#ini-fatais", r.fatais_proximos); v("#ini-sem-card", r.novas_sem_card); v("#ini-atrasados", r.atrasados); v("#ini-segredo", r.segredo);
+    if (d.infinitum && d.infinitum.atualizando && !d.infinitum.carregado) { iniLido = Date.now() - 45000; }
+  }).catch(() => { ["#ini-fatais", "#ini-sem-card", "#ini-atrasados", "#ini-segredo"].forEach(id => { $(id).textContent = "—"; }); });
+}
+
+// mesas dos usuarios (reais)
+function fichaAcao(a) {
+  if (a.tipo === "robo") {
+    const r = REAL && REAL.robos[a.id];
+    const info = !r ? "" : !r.instalado ? "Esta rotina não está instalada neste computador: roda no computador do Thiago."
+      : r.desativado ? "Instalada neste servidor, mas desligada (ainda roda no computador do Thiago)."
+      : `Última execução: ${r.ultima ? fmtDH(r.ultima) : "—"} · próxima: ${r.proxima ? fmtDH(r.proxima) : "—"}`;
+    return `<p class="nota" style="margin:10px 0 0">${esc(info)} Roda sozinho pelo Agendador do Windows; não tem botão aqui para não rodar em dobro.</p>`;
+  }
+  if (a.desligado) return `<p class="nota" style="margin:10px 0 0">Ainda não ligado. Não faz nada até o Asaas ser aprovado e conectado.</p>`;
+  const v = ["clara", "duda", "rui"].includes(a.id) ? "mesa-mkt" : "mesa-jur";
+  if (a.id === "bento") return `<p class="nota" style="margin:10px 0 0">Trabalha sozinho a cada rodada da Triagem. A análise de cada prazo está na Minha mesa do jurídico.</p><div class="acoes"><button class="btn sec" id="f-acionar" data-v="mesa-jur">Ver as publicações</button></div>`;
+  return `<div class="acoes"><button class="btn" id="f-acionar" data-v="${v}">Pedir trabalho</button><span class="nota" style="align-self:center">Abre a Minha mesa ${v === "mesa-mkt" ? "do marketing" : "do jurídico"}</span></div>`;
+}
+const fmtDH = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}); };
+const fmtD = s => s ? String(s).slice(8, 10) + "/" + String(s).slice(5, 7) : "—";
+const ST_PECA = {fila: ["warn", "peça na fila"], escrevendo: ["warn", "redigindo agora"], pronta: ["ok", "peça pronta p/ revisão"], sem_peca: ["ok", "sem peça (parecer no card)"], falhou: ["crit", "peça falhou"]};
+const ST_PED = {fila: "na fila", rodando: "trabalhando agora", pronto: "pronto para aprovação", falhou: "não terminou"};
+let MESA_JUR = null;
+function carregarMesaJur() {
+  const el = $("#mesa-jur");
+  if (!MESA_JUR) el.innerHTML = `<div class="card"><p class="nota" style="margin:0">Lendo as publicações pendentes…</p></div>`;
+  api("/api/painel-gestor/mesa-juridico").then(d => { MESA_JUR = d; desenharMesaJur(); })
+    .catch(e => { el.innerHTML = `<div class="card"><p class="nota" style="margin:0">Não consegui ler as publicações: ${esc(e.message)}</p></div>`; });
+}
+function desenharMesaJur() {
+  const d = MESA_JUR, el = $("#mesa-jur"), hoje = new Date().toISOString().slice(0, 10);
+  let h = `<div class="card"><b>Pedir revisão de uma peça (Nina)</b><div class="nota">Caminho do .docx neste computador. A Nina devolve o parecer com STATUS e não mexe na peça.</div>
+    <div class="form-pedido"><input class="larga" id="rev-arq" placeholder="Ex.: Y:\\...\\CLIENTE - 2026 12 07 - Recurso Ordinário.docx"><button class="btn" id="rev-pedir">Pedir revisão</button></div></div>`;
+  if (!d.producao_nesta_maquina) h += `<div class="card"><p class="nota" style="margin:0"><b>Produção de peças:</b> a rotina que redige roda no computador do Thiago. Para pedir uma peça, use o Painel do Gestor de lá; aqui dá para ver a análise do prazo.</p></div>`;
+  if (!d.itens.length) h += `<div class="card"><p class="nota" style="margin:0">Nenhuma publicação pendente com prazo ou peça neste momento (ou o cache do SYNC ainda não carregou nesta máquina).</p></div>`;
+  h += d.itens.map((c, i) => {
+    const venc = c.fatal_interno || c.vencimento;
+    const pz = c.segredo ? ["warn", "segredo: conferir nos autos"] : !venc ? ["ok", "sem prazo calculado"] : venc < hoje ? ["crit", "venceu " + fmtD(venc)] : venc === hoje ? ["crit", "fatal interno hoje"] : ["warn", "fatal interno " + fmtD(venc)];
+    const pc = c.peca && ST_PECA[c.peca.status];
+    const podePeca = c.skill && d.producao_nesta_maquina && !c.peca && !(c.segredo && c.segredo.sem_acesso);
+    return `<div class="card caso"><div><b>${esc(c.ato || "Publicação")}</b><div class="d"><code>${esc(c.processo)}</code> · ${esc(c.tribunal || "")} · publicada ${fmtD(c.data)}${c.cliente ? " · " + esc(c.cliente) : ""}</div></div>
+      <span class="prazo ${(pc || pz)[0]}">${esc((pc || pz)[1])}</span>
+      <div class="acoes">${c.skill ? `<button class="btn" data-j="peca" data-i="${i}" ${podePeca ? "" : "disabled"}>Produzir peça (${esc(ATOR[c.agente].nome)})</button>` : ""}<button class="btn sec" data-j="prazo" data-i="${i}">Ver análise do prazo</button>
+      ${c.segredo && c.segredo.link ? `<a class="btn sec" href="${esc(c.segredo.link)}" target="_blank" rel="noopener">Abrir no tribunal</a>` : ""}</div>
+      <div class="det" id="det-${i}" hidden></div></div>`;
+  }).join("");
+  el.innerHTML = h;
+  $("#rev-pedir").onclick = () => pedirSkill("revisao", {arquivo: $("#rev-arq").value});
+  el.querySelectorAll("button[data-j]").forEach(b => b.onclick = () => {
+    const c = d.itens[+b.dataset.i];
+    if (b.dataset.j === "prazo") {
+      const det = $("#det-" + b.dataset.i); det.hidden = !det.hidden;
+      det.innerHTML = `Vencimento: <b>${fmtD(c.vencimento)}</b> · fatal interno: <b>${fmtD(c.fatal_interno)}</b>${c.dias ? ` · ${esc(c.dias)} dias (${esc(c.contagem || "")})` : ""}${c.skill ? ` · peça: <code>${esc(c.skill)}</code>` : ""}
+        ${c.avisos.length ? `<ul>${c.avisos.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}<div>Análise do motor: conferir antes de usar.</div>`;
+    }
+    if (b.dataset.j === "peca") {
+      b.disabled = true;
+      api("/api/painel-gestor/peca", {method: "POST", body: JSON.stringify({intimacao_id: c.id})})
+        .then(r => { toast(r.ja_estava ? `Esta peça já estava na fila (situação: ${r.status}).` : `Peça na fila. A rotina de peças chama ${ATOR[c.agente].nome} na próxima rodada (a cada 15 min).`, ATOR.pecas); carregarMesaJur(); carregarReal(); })
+        .catch(e => { b.disabled = false; toast(e.message); });
+    }
+  });
+}
+function pedirSkill(tipo, entrada) {
+  api("/api/painel-gestor/pedidos", {method: "POST", body: JSON.stringify({tipo, entrada})})
+    .then(r => { const a = ATOR[r.agente]; toast(`${a.nome} recebeu o pedido: ${r.titulo}. O resultado sai como arquivo para aprovação.`, a); carregarReal(); })
+    .catch(e => toast(e.message));
+}
+$("#mesa-mkt").innerHTML = `
+  <div class="card"><b>Roteiro, legenda ou carrossel (Clara)</b>
+    <div class="form-pedido"><input class="larga" id="mk-tema" placeholder="Tema. Ex.: rescisão indireta: quando o empregado pode sair">
+      <select id="mk-formato"><option>Reels (vídeo curto) + legenda</option><option>Carrossel + legenda</option><option>Stories</option><option>Só a legenda</option></select>
+      <select id="mk-area"><option>Trabalhista</option><option>Família</option><option>Cível</option><option>Tributário</option><option>Previdenciário</option></select>
+      <button class="btn" id="mk-roteiro">Pedir roteiro</button></div></div>
+  <div class="card"><b>Pauta de conteúdo (Clara)</b>
+    <div class="form-pedido"><input id="mk-periodo" placeholder="Período. Ex.: janeiro de 2027"><button class="btn" id="mk-pauta">Montar pauta</button></div></div>
+  <div class="card"><b>Edição de vídeo (Duda)</b><div class="nota">Caminho da transcrição com tempos (.srt ou .txt do Caption/CapCut) neste computador. Sai a decupagem, as legendas e a legenda do post; o corte do arquivo ainda é na mão.</div>
+    <div class="form-pedido"><input class="larga" id="mk-video" placeholder="Ex.: X:\\Marketing\\videos\\gravacao.srt"><input id="mk-vtema" placeholder="Tema do vídeo"><button class="btn" id="mk-pvideo">Pedir edição</button></div></div>
+  <div class="card"><b>Relatório do Instagram (Rui)</b><div class="nota">Lê os números da @nogueiraetovani e escreve o que funcionou e o que testar. Os números da hora estão em Números do Instagram.</div>
+    <div class="form-pedido"><select id="mk-dias"><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select><button class="btn" id="mk-insta">Pedir relatório</button><button class="btn sec" id="mk-ver">Ver números agora</button></div></div>
+  <div class="card"><b>Pedidos recentes</b><ul class="pedidos" id="mk-pedidos"></ul></div>`;
+$("#mk-roteiro").onclick = () => pedirSkill("roteiro", {tema: $("#mk-tema").value, formato: $("#mk-formato").value, area: $("#mk-area").value});
+$("#mk-pauta").onclick = () => pedirSkill("pauta", {periodo: $("#mk-periodo").value});
+$("#mk-pvideo").onclick = () => pedirSkill("video", {arquivo: $("#mk-video").value, tema: $("#mk-vtema").value});
+$("#mk-insta").onclick = () => pedirSkill("instagram", {dias: $("#mk-dias").value});
+$("#mk-ver").onclick = () => abrir("marketing");
+function desenharPedidos() {
+  const el = $("#mk-pedidos"); if (!el) return;
+  const ps = (REAL && REAL.pedidos) || [];
+  el.innerHTML = ps.map(p => `<li><b>${esc((ATOR[p.agente] || {}).nome || p.agente)}</b> · ${esc(p.titulo)} · <span class="prazo ${p.status === "pronto" ? "ok" : p.status === "falhou" ? "crit" : "warn"}">${esc(ST_PED[p.status] || p.status)}</span>
+    ${p.arquivo ? `<div>Arquivo: <code>${esc(p.arquivo)}</code></div>` : ""}${p.resumo && p.status === "pronto" ? `<div class="nota">${esc(p.resumo)}</div>` : ""}${p.erro ? `<div class="nota">${esc(p.erro)}</div>` : ""}</li>`).join("")
+    || `<li class="nota">Nenhum pedido ainda.</li>`;
+}
+$("#mesa-fin").innerHTML = `<div class="card"><p class="nota" style="margin:0"><b>O financeiro ainda não está ligado.</b> A integração com o Asaas (cobrança, lembrete e nota fiscal) depende da aprovação da proposta de 07/12/2026. Até lá, este painel não gera cobrança nem manda mensagem.</p></div>`;
+
+// ======================================================== dados reais
+let TOKEN = "";
+try { TOKEN = localStorage.getItem("esc_token") || ""; } catch (e) {}
+if (!TOKEN) location.href = "/login";
+function api(path, opt = {}) {
+  return fetch(path, {...opt, headers: {Authorization: "Bearer " + TOKEN, "Content-Type": "application/json"}}).then(async r => {
+    if (r.status === 401) { try { localStorage.removeItem("esc_token"); } catch (e) {} location.href = "/login"; throw new Error("sessão expirada"); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status));
+    return j;
+  });
+}
+api("/api/auth/me").then(u => { if (u && u.nome) { NOME_USUARIO = u.nome.split(" ")[0]; QUEM.gestor[0] = u.nome; if (role === "gestor") desenharMenu(); } }).catch(() => {});
+let primeiraLeitura = true;
+const VISTO = new Set();
+function carregarReal() {
+  return api("/api/painel-gestor/estado").then(d => {
+    REAL = d;
+    const novos = d.eventos.filter(e => !VISTO.has(e.id));
+    novos.forEach(e => {
+      VISTO.add(e.id);
+      const a = ATOR[e.ator]; if (!a) return;
+      addFeed(a, e.texto, e.origem || "", e.hora);
+      if (!primeiraLeitura) acionar(a, tarefaReal(a, e.texto, e.revisao));
+    });
+    FEITO.juridico = FEITO.atendimento = FEITO.financeiro = FEITO.robos = 0; feitoTotal = 0;
+    ATORES.forEach(a => {
+      a.feitos = d.hoje[a.id] || 0; a.ultima = d.ultima[a.id] || "";
+      feitoTotal += a.feitos;
+      FEITO[a.tipo === "robo" ? "robos" : a.depto === "atendimento" ? "atendimento" : a.depto === "financeiro" ? "financeiro" : "juridico"] += a.feitos;
+      const r = d.robos[a.id];
+      a.ocupadoReal = a.tipo === "robo" ? (r && r.rodando ? "rodando agora" : null) : (d.ocupados[a.id] || null);
+      if (a.ocupadoReal && !a.tarefa) comecar(a, tarefaReal(a, a.ocupadoReal, false, true));
+    });
+    papeis = Math.min(9, d.eventos.filter(e => e.revisao).length);
+    const av = $("#aviso-maquina");
+    av.hidden = d.rotinas_nesta_maquina;
+    av.textContent = "Este computador não roda as rotinas (Vigia, Triagem, Peças, Sync, CAPI): o movimento delas aparece no Painel do Gestor do computador do Thiago. Aqui aparecem os pedidos feitos nesta máquina e a leitura do Instagram.";
+    primeiraLeitura = false; feedSujo = true;
+    desenharPedidos();
+    if (!$("#v-mesa-jur").hidden && MESA_JUR) carregarMesaJur();
+  }).catch(e => { $("#selo-real").textContent = "Sem conexão com o servidor"; console.warn(e); });
+}
+carregarReal();
+setInterval(carregarReal, 20000);
+
+let toastT = 0;
+function toast(msg, a) {
+  const el = $("#toast");
+  el.innerHTML = `<span>${esc(msg)}</span>` + (a && tela !== "agentes" ? `<button id="toast-ver">Ver no escritório</button>` : "");
+  el.hidden = false;
+  const b = $("#toast-ver"); if (b) b.onclick = () => { el.hidden = true; abrir("agentes"); };
+  clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 6000);
+}
+
+// ritmo da interface
+setInterval(() => { if (!$("#v-agentes").hidden) { numeros(); desenharFeed(); atualizarStatusLista(); fichaViva(); } if (!$("#v-inicio").hidden) desenharInicio(); }, 500);
+desenharMenu(); abrir("agentes"); numeros(); desenharFeed();
+})();
+</script>

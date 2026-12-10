@@ -152,19 +152,40 @@ def garantir(con):
     con.execute(DDL)
 
 
-def ler(con, it, get_all=None, get_text=None, so_cabecalho=None, forcar=False):
+RELER_VAZIO = 24 * 3600     # 'nada achado' e segredo sem acesso: tentar de novo depois de 24 h (07/12/2026)
+MOTIVO_SEGREDO = 'SEGREDO SEM ACESSO (403 do SYNC): o tribunal nao liberou os autos pelo certificado do escritorio'
+
+
+def situacao(con, intimacao_id):
+    """O motivo gravado na ultima leitura dos autos desta intimacao ('' se nunca leu)."""
+    try:
+        row = con.execute('SELECT motivo FROM motor_teor_autos WHERE intimacao_id=?', (int(intimacao_id or 0),)).fetchone()
+    except Exception:
+        return ''
+    return (row[0] if row else '') or ''
+
+
+def ler(con, it, get_all=None, get_text=None, so_cabecalho=None, forcar=False, releituras=None):
     """Devolve {'documento_id','nome','tipo_documento','data','texto','trecho','fonte'} ou None.
-    Guarda o resultado (ate o 'nada achado') para nao voltar ao SYNC a cada ciclo."""
+    Guarda o resultado (ate o 'nada achado') para nao voltar ao SYNC a cada ciclo.
+    releituras: {'n': 0, 'max': 2} do ciclo. O 'nada achado' (e o segredo sem acesso) e relido depois de
+    RELER_VAZIO, ate 'max' por ciclo: antes ficava gravado para sempre e os autos que abriam depois nao
+    eram lidos (1022225-83.2026.8.26.0002, 07/12/2026)."""
     garantir(con)
     iid = int(it.get('id') or 0)
     remete = _remissiva(it)
     if not iid or (not forcar and not remete and not publicacao_curta(it, so_cabecalho)):
         return None
-    row = con.execute('SELECT documento_id, nome, tipo_documento, data, texto, motivo FROM motor_teor_autos WHERE intimacao_id=?',
-                      (iid,)).fetchone()
+    row = con.execute('SELECT documento_id, nome, tipo_documento, data, texto, motivo, criado_em FROM motor_teor_autos '
+                      'WHERE intimacao_id=?', (iid,)).fetchone()
     if row and not forcar:
         if not row[4]:
-            return None
+            velho = time.time() - float(row[6] or 0) > RELER_VAZIO
+            if not (velho and get_all and get_text and releituras is not None
+                    and releituras.get('n', 0) < releituras.get('max', 2)):
+                return None
+            releituras['n'] = releituras.get('n', 0) + 1
+            return ler(con, it, get_all, get_text, so_cabecalho, True)
         return {'documento_id': row[0], 'nome': row[1], 'tipo_documento': row[2], 'data': row[3], 'texto': row[4],
                 'trecho': row[4][:TRECHO], 'fonte': 'cache'}
     if not (get_all and get_text):
@@ -193,8 +214,12 @@ def ler(con, it, get_all=None, get_text=None, so_cabecalho=None, forcar=False):
                         str(dref.get('data') or '')[:10]) + tref)[:TETO_TEXTO]
                     motivo = 'remissao seguida ate o documento %s' % dref.get('id')
     except Exception as e:
-        # falha passageira do SYNC: nao grava, para tentar de novo no proximo ciclo
-        return None
+        from . import segredo as SG
+        if not SG.erro_e_segredo(e):
+            # falha passageira do SYNC: nao grava, para tentar de novo no proximo ciclo
+            return None
+        # segredo de justica sem acesso: grava o motivo (antes passava em silencio) e reler em RELER_VAZIO
+        motivo, texto, doc = MOTIVO_SEGREDO, '', None
     con.execute('INSERT OR REPLACE INTO motor_teor_autos (intimacao_id, processo, documento_id, nome, tipo_documento, data, texto, motivo, criado_em) '
                 'VALUES (?,?,?,?,?,?,?,?,?)',
                 (iid, num, (doc or {}).get('id'), (doc or {}).get('nome'), (doc or {}).get('tipo_documento'),
