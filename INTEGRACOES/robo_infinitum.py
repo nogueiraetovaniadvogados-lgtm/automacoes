@@ -9,6 +9,13 @@
 2. REUNIÕES -> AGENDA: reunião marcada no 01. Funil de vendas ("Data da reunião" / "Nova data da
    reunião") ou no 02. Onboarding ("Data e horário da reunião") vira evento na agenda da Organização.
    Se a data mudar, o evento é atualizado (não duplica).
+3. FUNIL -> FORNECEDORES: card do Funil com a etiqueta FORNECEDOR/PARCEIRO ganha card na fase
+   "01. Novo contato" do quadro 07. Fornecedores e Parceiros, e o do Funil vai para PERDIDO.
+4. FUNIL -> SUPORTE: card do Funil com a etiqueta JÁ É CLIENTE → SUPORTE ganha card em
+   "01. Solicitações" do 05. Suporte ao cliente, e o do Funil vai para PERDIDO.
+5. FUNIL, IDA E VOLTA: nas fases 01, 03, 06, 08 e 09 o card anda pela resposta da pergunta de saída
+   ("Situação do contato", "Para onde vai o card?", "Resultado da repescagem"); "Voltar para a fase
+   de origem" usa o histórico do card. Detalhes em saidas_funil().
 
 Não manda WhatsApp (o aviso ao cliente é a automação da própria tela do Infinitum).
 Idempotente: o que já foi feito fica em config/robo_infinitum_estado.json.
@@ -52,6 +59,18 @@ QUADROS = {  # chave: (pop, fase 00, responsável)
     'adm': ('6f14b0d4-699f-4aef-a2e1-f98532125e7c', 'Thiago'),
     'out': ('000c0946-4389-4a97-9099-461c99995824', 'Thiago'),
 }
+POP_FORN = '7692e7c3-e3d3-4a21-b5f3-b293e7341f02'  # 07. Fornecedores e Parceiros
+FASE_FORN_NOVO = '19067cfa-4081-42f9-89a6-9ef1c8364edc'
+FASE_FUNIL_PERDIDO = '68b08a11-f009-4a23-8ed1-b69ca19964c2'
+TAG_FORNECEDOR = '3bb60913-85c2-4afb-af26-0852b95b3079'  # etiqueta FORNECEDOR/PARCEIRO no Funil
+CAMPOS_FORN = {'nome': 'db586256-8e20-4603-9714-c846fb16a367', 'telefone': '10aa1011-9351-4771-bc30-6feaa1958be5',
+               'origem': 'a9ff87ba-4733-4cd6-b815-ada253d702e2'}
+POP_SUP = 'c864c26a-6f68-469e-82db-fb1e8a65018b'  # 05. Suporte ao cliente
+FASE_SUP_NOVO = '321d099e-b1b5-4418-a144-5265b7907db2'  # 01. Solicitações
+TAG_SUPORTE = 'ba8f556d-ece0-4dff-8b8c-acdbffc4dca8'  # etiqueta JÁ É CLIENTE → SUPORTE no Funil
+CAMPOS_SUP = {'nome': 'ef53e76a-9446-4faa-9fb3-632739b97223', 'whatsapp': 'e4a7a9bc-0983-4919-8dd2-5a4285629233',
+              'assunto': 'b308eb3b-f5a2-4918-ad14-51f130f8ae45', 'detalhes': '27dfa598-df43-438e-8879-febb9048f266',
+              'obs': 'a6684d68-b105-46e6-9a07-f2af38627ae5'}
 REUNIOES = [  # (pop, rótulo do campo, tipo de reunião, responsável no título)
     (POP_FUNIL, 'Data da reunião', 'Reunião comercial', 'Rafaela'),
     (POP_FUNIL, 'Nova data da reunião', 'Reunião comercial (remarcada)', 'Rafaela'),
@@ -283,9 +302,207 @@ def reunioes(estado):
             log('AGENDA %s | %s | %s' % ('atualizada' if ja else 'criada', corpo['title'], str(v)[:16]))
 
 
+# ---------------------------------------------------------------- 3. Funil -> Fornecedores e Parceiros
+def fornecedores(estado):
+    """Card do Funil com a etiqueta FORNECEDOR/PARCEIRO ganha card no quadro 07 e vai para PERDIDO
+    (mantendo as etiquetas). Mover para PERDIDO não manda mensagem."""
+    feitos = estado.setdefault('fornecedores', {})
+    cards = [c for c in I.listar_cards(POP_FUNIL) if TAG_FORNECEDOR in (c.get('tag_ids') or []) and c['id'] not in feitos]
+    time.sleep(2.6)
+    for c in cards:
+        card = I.buscar_card(c['id']); time.sleep(2.6)
+        fone = valor(card, 'Qual seu telefone principal (WhatsApp)?')
+        nome = valor(card, 'Qual seu nome completo?') or card['title']
+        vals = [{'field_id': fid, 'value': v} for fid, v in (
+            (CAMPOS_FORN['nome'], nome), (CAMPOS_FORN['telefone'], fone),
+            (CAMPOS_FORN['origem'], 'Funil de vendas, card %s (%s)' % (card['id'], card['title']))) if v]
+        if ENSAIO:
+            log('FORNECEDOR -> 07 | %s | %s' % (card['title'], fone))
+            continue
+        corpo = {'organization_id': ORG, 'pop_id': POP_FORN, 'phase_id': FASE_FORN_NOVO, 'title': card['title'], 'values': vals}
+        if card.get('assignee_ids'):
+            corpo['assignee_ids'] = card['assignee_ids']
+        st, j = api('POST', '/cards', corpo)
+        if st >= 300:
+            log('ERRO ao criar card de fornecedor para %s: %s %s' % (card['id'], st, str(j)[:300]))
+            continue
+        novo = (j.get('data') or j)['id']
+        api('PUT', '/cards/%s' % novo, {'organization_id': ORG, 'values': vals})
+        st2, j2 = api('PUT', '/cards/%s/move' % card['id'], {'phase_id': FASE_FUNIL_PERDIDO})
+        feitos[card['id']] = {'novo': novo, 'perdido': st2 < 300, 'quando': datetime.now().isoformat(timespec='seconds')}
+        salvar_estado(estado)
+        log('FORNECEDOR -> 07 | card %s criado (%s)%s' % (novo, card['title'], '' if st2 < 300 else ' | ERRO ao mover p/ PERDIDO: %s' % str(j2)[:200]))
+
+
+# ---------------------------------------------------------------- 4. Funil -> Suporte (cliente antigo)
+def suporte(estado):
+    """Card do Funil com a etiqueta JÁ É CLIENTE → SUPORTE ganha card em "01. Solicitações" do 05. Suporte
+    ao cliente e o do Funil vai para PERDIDO. Não marca "enviar confirmação" (não dispara WhatsApp)."""
+    feitos = estado.setdefault('suporte', {})
+    cards = [c for c in I.listar_cards(POP_FUNIL) if TAG_SUPORTE in (c.get('tag_ids') or []) and c['id'] not in feitos]
+    time.sleep(2.6)
+    for c in cards:
+        card = I.buscar_card(c['id']); time.sleep(2.6)
+        fone = valor(card, 'Qual seu telefone principal (WhatsApp)?')
+        nome = valor(card, 'Qual seu nome completo?') or card['title']
+        obs = 'Veio do Funil de vendas (card %s, "%s") em %s: a atendente marcou que já é cliente.' % (
+            card['id'], card['title'], datetime.now().strftime('%d/%m/%Y %H:%M'))
+        vals = [{'field_id': fid, 'value': v} for fid, v in (
+            (CAMPOS_SUP['nome'], nome), (CAMPOS_SUP['whatsapp'], fone), (CAMPOS_SUP['assunto'], 'Outro'),
+            (CAMPOS_SUP['detalhes'], obs), (CAMPOS_SUP['obs'], obs)) if v]
+        if ENSAIO:
+            log('SUPORTE <- FUNIL | %s | %s' % (card['title'], fone))
+            continue
+        corpo = {'organization_id': ORG, 'pop_id': POP_SUP, 'phase_id': FASE_SUP_NOVO, 'title': card['title'], 'values': vals}
+        if card.get('assignee_ids'):
+            corpo['assignee_ids'] = card['assignee_ids']
+        st, j = api('POST', '/cards', corpo)
+        if st >= 300:
+            log('ERRO ao criar card de suporte para %s: %s %s' % (card['id'], st, str(j)[:300]))
+            continue
+        novo = (j.get('data') or j)['id']
+        api('PUT', '/cards/%s' % novo, {'organization_id': ORG, 'values': vals})
+        st2, j2 = api('PUT', '/cards/%s/move' % card['id'], {'phase_id': FASE_FUNIL_PERDIDO})
+        feitos[card['id']] = {'novo': novo, 'perdido': st2 < 300, 'quando': datetime.now().isoformat(timespec='seconds')}
+        salvar_estado(estado)
+        log('SUPORTE <- FUNIL | card %s criado (%s)%s' % (novo, card['title'], '' if st2 < 300 else ' | ERRO ao mover p/ PERDIDO: %s' % str(j2)[:200]))
+
+
+# ---------------------------------------------------------------- 5. Funil: saídas e retornos
+F01 = '1bc7d332-0beb-4342-adc2-696eb7eed69b'  # 01. Acolhimento e qualificação
+F03 = 'af5d83a0-71f8-453d-83eb-579a954cbff6'  # 03. Nutrição
+F04 = 'ace7b5d3-fd4b-4019-913a-6b24ef346a02'  # 04. Agendamento
+F06 = '22bc3560-56dd-4341-b9d6-25112d0308c7'  # 06. No Show
+F07 = 'b158fc4a-98cb-4920-aebe-27b4610482ce'  # 07. Reunião estratégica
+F08 = 'c999cbb9-7284-4308-ad0a-b429b9e263fd'  # 08. Repescagem
+F09 = 'c212aba8-ca70-4484-95bc-d7537b47d68b'  # 09. Pendência pré-contratação
+F10 = '418ed4c4-0cf4-47e3-a55b-4e0a43091e31'  # 10. Dados para contrato
+# por fase: pergunta de saída (id e rótulo, o histórico só traz o rótulo), motivo da perda e "Veio da fase"
+SAIDAS = {
+    F01: {'decisao': ('9cda4758-14c2-4df0-b524-d5b0e4a39d56', 'Situação do contato'),
+          'motivo': '19dc3839-bcf4-4b17-bfb6-36c54d383604'},
+    F03: {'decisao': ('71018401-b075-49a0-8769-84490704c31a', 'Para onde vai o card?'),
+          'motivo': 'e349a487-f7bf-4d42-8283-d49bf09221ee', 'veio': '2ce843fe-75eb-4478-b292-ecbc4ba7c4a5'},
+    F06: {'decisao': ('5b25c67e-079f-42aa-baf9-8c704e5a528b', 'Para onde vai o card?'),
+          'motivo': '13c041ed-e900-41e6-b0d4-71082796bb4e', 'veio': 'c513199c-ac29-4108-9143-b25d972cb54c'},
+    F08: {'decisao': ('62e9310a-4f61-4539-8b40-0d95b18fdcb2', 'Resultado da repescagem'),
+          'motivo': '2c8919c8-4d76-48c6-a094-836c609a22db', 'veio': 'b03ff0d6-0b64-4633-9673-aa69e6821b68'},
+    F09: {'decisao': ('3518405e-26a2-452f-ba38-5631ae33d8a1', 'Para onde vai o card?'),
+          'motivo': '2b1af878-43b6-4eca-9067-93d873d6a231', 'veio': '81f49d22-44fe-4aef-b979-9263e23c38d2'},
+}
+DESTINOS = {  # resposta -> fase ('ORIGEM' = de onde o card veio)
+    'Não respondeu': F03, 'Encerrar atendimento': FASE_FUNIL_PERDIDO,
+    'Voltar para a fase de origem': 'ORIGEM', 'Ir para 04. Agendamento': F04, 'Ir para 03. Nutrição': F03,
+    'Perdido': FASE_FUNIL_PERDIDO, 'Vai fechar': F10, 'Voltar para o Closer': F07,
+}
+NUT_MOTIVO = '5b041428-30b5-4ba3-b9fd-ff6f22f2ad0f'  # Motivo da nutrição
+NUT_RETORNO = '55e23aa9-e724-4100-86cd-0058e9ecb1f7'  # Data do retorno
+
+
+def _valores(card):
+    return {v.get('field_id'): v.get('value') for v in card.get('values') or [] if v.get('value') not in (None, '', '[]')}
+
+
+def _quando(s):
+    try:
+        return datetime.fromisoformat(str(s).replace('Z', '+00:00'))
+    except Exception:
+        return None
+
+
+def _proximo_dia_util_9h():
+    d = datetime.now() + timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d.strftime('%Y-%m-%dT09:00:00')
+
+
+def saidas_funil(estado):
+    """Fases de ida e volta do Funil (01, 03, 06, 08 e 09).
+    - Preenche "Veio da fase" (pelo histórico do card) quando o card entra numa fase amarela.
+    - Move o card conforme a resposta dada DEPOIS de ele entrar na fase atual:
+      01 "Não respondeu" -> 03 (motivo "Sem resposta", retorno no próximo dia útil 9h);
+      "Encerrar atendimento"/"Perdido" -> PERDIDO (só com o Motivo da perda preenchido);
+      "Voltar para a fase de origem" -> a fase de onde veio; "Ir para 04/03" -> a fase;
+      08 "Vai fechar" -> 10. Dados para contrato, "Voltar para o Closer" -> 07.
+    - Depois de mover, apaga a resposta, para a pergunta voltar em branco se o card retornar.
+    Não marca nenhum "Enviar ... por WhatsApp?" (não dispara mensagem)."""
+    memo = estado.setdefault('saidas', {})
+    fases = {f['id']: f['name'] for f in I.listar_fases(POP_FUNIL)}
+    time.sleep(2.6)
+    cards = [c for c in I.listar_cards(POP_FUNIL) if c.get('phase_id') in SAIDAS]
+    time.sleep(2.6)
+    for c in cards:
+        fase, cfg, vals = c['phase_id'], SAIDAS[c['phase_id']], _valores(c)
+        entrada = c.get('phase_entered_at') or c.get('created_at')
+        m = memo.get(c['id'])
+        if not m or m.get('fase') != fase or m.get('entrada') != entrada:
+            m = memo[c['id']] = {'fase': fase, 'entrada': entrada}
+        resposta = vals.get(cfg['decisao'][0])
+        precisa_origem = 'veio' in cfg and 'origem' not in m
+        precisa_decidir = resposta in DESTINOS and m.get('falhou') != c.get('updated_at')
+        if not (precisa_origem or precisa_decidir):
+            continue
+        st, j = api('GET', '/cards/%s/history' % c['id'])
+        hist = (j.get('data') if isinstance(j, dict) else None) or []
+        if st >= 300:
+            log('SAÍDAS | erro ao ler histórico de %s: %s' % (c['title'], str(j)[:200]))
+            continue
+        if 'origem' not in m:
+            mov = [e for e in hist if e.get('action') == 'phase_moved' and (e.get('changes') or {}).get('new_phase_id') == fase]
+            mov.sort(key=lambda e: e.get('created_at') or '')
+            m['origem'] = (mov[-1]['changes'].get('old_phase_id') if mov else None)
+            if 'veio' in cfg and m['origem'] and m['origem'] in fases and vals.get(cfg['veio']) != fases[m['origem']]:
+                log('SAÍDAS | %s | veio da fase %s' % (c['title'], fases[m['origem']]))
+                if not ENSAIO:
+                    api('PUT', '/cards/%s' % c['id'], {'organization_id': ORG,
+                                                       'values': [{'field_id': cfg['veio'], 'value': fases[m['origem']]}]})
+        if not precisa_decidir:
+            salvar_estado(estado)
+            continue
+        # a resposta só vale se foi dada depois que o card entrou nesta fase (evita vaivém com resposta antiga)
+        ent = _quando(entrada)
+        dada = [_quando(e.get('created_at')) for e in hist if e.get('action') in ('value_filled', 'value_updated')
+                and (e.get('changes') or {}).get('field_label') == cfg['decisao'][1]
+                and (e.get('changes') or {}).get('phase_id') in (fase, None)]
+        if not any(x and ent and x >= ent for x in dada):
+            m['falhou'] = c.get('updated_at')
+            salvar_estado(estado)
+            continue
+        destino = DESTINOS[resposta]
+        if destino == 'ORIGEM':
+            destino = m.get('origem') if m.get('origem') in fases and m.get('origem') != FASE_FUNIL_PERDIDO else F01
+        if destino == FASE_FUNIL_PERDIDO and not vals.get(cfg['motivo']):
+            log('SAÍDAS | %s | "%s" sem Motivo da perda: card fica onde está' % (c['title'], resposta))
+            m['falhou'] = c.get('updated_at')
+            salvar_estado(estado)
+            continue
+        extra = []
+        if fase == F01 and destino == F03:
+            extra = [(NUT_MOTIVO, 'Sem resposta'), (NUT_RETORNO, _proximo_dia_util_9h()),
+                     (SAIDAS[F03]['veio'], fases[F01])]
+        elif destino in SAIDAS and 'veio' in SAIDAS[destino]:
+            extra = [(SAIDAS[destino]['veio'], fases.get(fase, ''))]
+        log('SAÍDAS | %s | %s: "%s" -> %s' % (c['title'], fases.get(fase), resposta, fases.get(destino, destino)))
+        if ENSAIO:
+            continue
+        if extra:
+            api('PUT', '/cards/%s' % c['id'], {'organization_id': ORG,
+                                               'values': [{'field_id': f, 'value': v} for f, v in extra if v]})
+        st2, j2 = api('PUT', '/cards/%s/move' % c['id'], {'phase_id': destino})
+        if st2 >= 300:
+            log('SAÍDAS | ERRO ao mover %s: %s %s' % (c['title'], st2, str(j2)[:300]))
+            m['falhou'] = c.get('updated_at')
+            salvar_estado(estado)
+            continue
+        api('PUT', '/cards/%s' % c['id'], {'organization_id': ORG, 'values': [{'field_id': cfg['decisao'][0], 'value': None}]})
+        memo.pop(c['id'], None)
+        salvar_estado(estado)
+
+
 def main():
     estado = carregar_estado()
-    for etapa in (onboarding, reunioes):
+    for etapa in (onboarding, reunioes, fornecedores, suporte, saidas_funil):
         try:
             etapa(estado)
         except Exception as e:
