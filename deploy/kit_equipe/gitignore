@@ -1,0 +1,19 @@
+config/*
+!config/.env.example
+*.env
+.env*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+SISTEMA/backend/app/juridico/modelos/
+*.db
+*.log
+*.pdf
+*.xlsx
+*.csv
+*.mp4
+*.m4a
+# perfil de cada pessoa (um por máquina)
+CLAUDE.local.md
+.claude/settings.local.json

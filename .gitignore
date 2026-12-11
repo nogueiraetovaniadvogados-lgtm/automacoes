@@ -58,6 +58,7 @@ CADASTROS/
 !SYNC/kit_boasvindas_config.json
 !SYNC/contratacao_config.json
 !SISTEMA/frontend/portal/manifest.json
+!deploy/kit_equipe/settings.json
 !**/package.json
 !**/package-lock.json
 # configuracao e catalogos que o sistema PRECISA para subir (sem dado pessoal)
@@ -96,3 +97,7 @@ SISTEMA/backend/relatorios_controladoria/
 SISTEMA/backend/producao_pecas/
 
 SISTEMA/backend/producao_painel/
+
+# perfil de cada pessoa (um por máquina)
+CLAUDE.local.md
+.claude/settings.local.json
