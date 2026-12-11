@@ -1,3 +1,6 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nogueira &amp; Tovani · Painel do Gestor</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -606,7 +609,7 @@ const FONTE = {
   ".":"000000000000010",":":"000010000010000","-":"000000111000000","/":"001001010100100","!":"010010010000010","?":"110001010000010",
   "%":"101001010100101","+":"000010111010000","(":"001010010010001",")":"100010010010100",",":"000000000010100",">":"100010001010100"," ":"000000000000000",
 };
-const limpa = t => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+const limpa = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 const larg = t => limpa(t).length * 4 - 1;
 function TXT(t, x, y, cor, al) {
   t = limpa(t); const w = t.length * 4 - 1;
