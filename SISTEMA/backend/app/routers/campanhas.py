@@ -41,7 +41,7 @@ def _prep():
 
 router = APIRouter(prefix='/api/campanhas', tags=['campanhas'])
 
-PERIODOS = {'today', 'yesterday', 'last_7d', 'last_14d', 'last_30d', 'maximum'}
+PERIODOS = {'today', 'yesterday', 'last_7d', 'last_14d', 'last_30d', 'last_90d', 'maximum'}
 BANCO = Path(__file__).parent.parent.parent / 'sistema_esc.db'
 PIPE_RECLAMANTES = 10
 # campanhas criadas pela nossa gestao (pelo prefixo no nome); o resto e de agencia/heranca. Ajuste no .env.
@@ -396,11 +396,11 @@ async def dashboard(periodo: str = Query('today'), user: Usuario = Depends(usuar
     return await asyncio.to_thread(_sem_cache, lambda: _montar_dashboard(periodo))
 
 
-def _montar_instagram():
+def _montar_instagram(dias=7):
     """Numeros do Instagram (07/12/2026): o que o token le + foto diaria dos seguidores no banco local
     (a API nao da historico de seguidores; o crescimento da semana sai das fotos)."""
     import instagram_integration as ig
-    m = ig.metricas(7)
+    m = ig.metricas(dias)
     hoje = date.today().isoformat()
     try:
         con = sqlite3.connect(str(BANCO), timeout=15)
@@ -425,15 +425,16 @@ def _montar_instagram():
 
 
 @router.get('/instagram')
-async def instagram(user: Usuario = Depends(usuario_atual)):
-    """Seguidores, posts, alcance e visualizacoes do Instagram. Cache de 30 min."""
+async def instagram(dias: int = Query(7), user: Usuario = Depends(usuario_atual)):
+    """Seguidores, posts, alcance e visualizacoes do Instagram (7, 30 ou 90 dias). Cache de 30 min."""
     _prep()
+    dias = dias if dias in (7, 30, 90) else 7
     agora = time.time()
-    hit = _cache.get('instagram')
+    hit = _cache.get('instagram:%d' % dias)
     if hit and agora - hit[0] < 1800:
         return hit[1]
-    valor = await asyncio.to_thread(_montar_instagram)
-    _cache['instagram'] = (agora, valor)
+    valor = await asyncio.to_thread(_montar_instagram, dias)
+    _cache['instagram:%d' % dias] = (agora, valor)
     return valor
 
 

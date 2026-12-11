@@ -252,25 +252,36 @@ def metricas(dias=7):
         out['faltando'].append(erro)
     fim = int(_t.time())
     ini = fim - dias * 86400
-    j, erro = _ler(f'{ig}/insights', {'metric': 'reach,views,total_interactions', 'period': 'day',
-                                     'metric_type': 'total_value', 'since': ini, 'until': fim})
-    if j:
-        for m in j.get('data') or []:
-            v = (m.get('total_value') or {}).get('value')
-            chave = {'reach': 'alcance', 'views': 'visualizacoes', 'total_interactions': 'interacoes'}.get(m.get('name'))
-            if chave:
-                out[chave] = v
-    elif erro not in out['faltando']:
-        out['faltando'].append(erro)
+    # A Meta aceita no maximo 30 dias por pedido: periodos maiores sao somados em janelas de 30
+    # (o alcance somado conta a mesma pessoa mais de uma vez; a tela avisa).
+    janela, ate = 30 * 86400, fim
+    while ate > ini:
+        de = max(ini, ate - janela)
+        j, erro = _ler(f'{ig}/insights', {'metric': 'reach,views,total_interactions', 'period': 'day',
+                                         'metric_type': 'total_value', 'since': de, 'until': ate})
+        if j:
+            for m in j.get('data') or []:
+                v = (m.get('total_value') or {}).get('value')
+                chave = {'reach': 'alcance', 'views': 'visualizacoes', 'total_interactions': 'interacoes'}.get(m.get('name'))
+                if chave and v is not None:
+                    out[chave] = (out[chave] or 0) + v
+        elif erro not in out['faltando']:
+            out['faltando'].append(erro)
+        ate = de
+    out['alcance_somado'] = dias > 30
     j, erro = _ler(f'{ig}/media', {'fields': 'timestamp,media_type,like_count,comments_count,permalink,caption',
                                   'limit': 50})
     if j is not None:
         corte = _t.strftime('%Y-%m-%d', _t.gmtime(ini))
-        posts = [p for p in j.get('data') or [] if str(p.get('timestamp') or '')[:10] >= corte]
+        todos = j.get('data') or []
+        posts = [p for p in todos if str(p.get('timestamp') or '')[:10] >= corte]
+        fmt = lambda ps: [{'data': str(p.get('timestamp') or '')[:10], 'tipo': p.get('media_type'),
+                           'curtidas': p.get('like_count'), 'comentarios': p.get('comments_count'),
+                           'link': p.get('permalink'), 'legenda': str(p.get('caption') or '')[:90]} for p in ps]
         out['posts_periodo'] = len(posts)
-        out['posts'] = [{'data': str(p.get('timestamp') or '')[:10], 'tipo': p.get('media_type'),
-                         'curtidas': p.get('like_count'), 'comentarios': p.get('comments_count'),
-                         'link': p.get('permalink'), 'legenda': str(p.get('caption') or '')[:90]} for p in posts]
+        out['posts'] = fmt(posts)
+        out['ultimo_post'] = str(todos[0].get('timestamp') or '')[:10] if todos else None
+        out['posts_recentes'] = fmt(todos[:6])        # os ultimos publicados, mesmo fora do periodo
     elif erro not in out['faltando']:
         out['faltando'].append(erro)
     return out

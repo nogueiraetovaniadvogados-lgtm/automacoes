@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Playfair+Display:wght@700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Playfair+Display:wght@700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Layout: painel do gestor (barra lateral azul-marinho com "ver como" e menu) + area principal.
    Aba Agentes: escritorio em pixel art (canvas) com o feed ao vivo embaixo; quem e quem + ficha a direita. */
@@ -186,12 +186,61 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
   .side,.app>main{min-width:0}
 }
 @media (prefers-reduced-motion: reduce){nav .vivo::before{animation:none}}
+/* painel novo (11/12/2026) */
+[hidden]{display:none!important}
+.num b.alerta{color:#E5484D}
+.sel-pessoa{font:inherit;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid rgba(127,127,127,.35);background:var(--card,transparent);color:inherit;min-width:240px}
+table.lin td{vertical-align:top}
+table.lin td b{font-weight:600}
+#quem-logado:empty{display:none}
+/* ===== estilo do sistema antigo (visual novo, 11/12/2026): marinho escuro, azul e ambar, Space Grotesk + Montserrat ===== */
+:root:root:root{
+  --bg:#07101F; --card:#10213B; --ink:#EAEFF6; --muted:#97A3B6; --line:#1C3457; --chip:#162A48;
+  --accent:#74A2F0; --accent2:#EAB354; --side:#0B172B; --side2:#060E1C; --side-ink:#CDD6E2;
+  --good:#74C99F; --warn:#EAB354; --crit:#F07D70; --focus:#A9C6F7;
+  --f-display:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  --f-body:Montserrat,"Segoe UI",system-ui,sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark}
+body{background:radial-gradient(1200px 600px at 80% -10%,rgba(116,162,240,.10),transparent 60%),var(--bg);font-size:14px}
+h1,h2,h3{color:#FFFFFF;letter-spacing:-.01em;font-weight:600}
+.topo h1{font-size:26px}
+.topo p,.card .sub,.nota{color:var(--muted)}
+.side{background:linear-gradient(180deg,var(--side),var(--side2));border:1px solid color-mix(in srgb,#74A2F0 18%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.mono{border-color:#74A2F0;color:#A9C6F7;font-family:var(--f-display)}
+.marca b{font-family:var(--f-display)}
+.marca span,.rot{font-family:var(--f-mono);letter-spacing:.14em}
+nav button{border-radius:10px;font-weight:500}
+nav button[aria-current=true]{background:#16304F;color:#FFFFFF;box-shadow:inset 3px 0 0 #74A2F0}
+nav svg{color:#74A2F0}
+.card{background:linear-gradient(180deg,#10213B,#0D1C33);border:1px solid color-mix(in srgb,#74A2F0 16%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 1px 0 rgba(0,0,0,.4);border-radius:12px}
+.num span,.ig-kpi .r,th{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.num b,.ig-kpi .v{font-family:var(--f-display);color:#FFFFFF}
+.num b.alerta{color:#F07D70}
+th{border-bottom:1px solid var(--line)}
+td{border-bottom:1px solid color-mix(in srgb,#74A2F0 9%,transparent)}
+code{font-family:var(--f-mono);color:#A9C6F7;background:transparent}
+a{color:#74A2F0}
+.prazo{font-family:var(--f-mono);font-size:11px;border-radius:6px}
+.prazo.ok{background:rgba(116,201,159,.14);color:#74C99F}
+.prazo.warn{background:rgba(234,179,84,.14);color:#EAB354}
+.prazo.crit{background:rgba(240,125,112,.16);color:#F07D70}
+.btn{background:#74A2F0;color:#07101F;border:0;font-weight:600;border-radius:8px}
+.btn:hover{background:#A9C6F7}
+.btn.sec{background:transparent;color:#A9C6F7;border:1px solid color-mix(in srgb,#74A2F0 45%,transparent)}
+.ctl button{color:var(--muted)}
+.ctl button[aria-pressed=true]{background:#16304F;color:#FFFFFF}
+.form-pedido input,.form-pedido select,.sel-pessoa,input[type=month]{background:#0B172B;color:#EAEFF6;border:1px solid #1C3457;border-radius:8px}
+.chip,.chip.proto{background:#162A48;color:#CDD6E2}
+.ig-real{background:rgba(116,201,159,.14);color:#74C99F}
+.toast{background:#16304F;color:#FFFFFF;border:1px solid #1C3457}
 </style>
 
 <div class="app">
   <aside class="side">
     <div class="marca"><div class="mono" aria-hidden="true">NT</div><div><b>Nogueira &amp; Tovani</b><span>Sociedade de Advogados</span></div></div>
-    <div class="vercomo">
+    <div class="vercomo" hidden>
       <div class="rot" id="rot-ver">Ver como</div>
       <div class="seg" role="group" aria-labelledby="rot-ver">
         <button id="r-gestor" data-role="gestor" aria-pressed="true">Gestor</button>
@@ -202,7 +251,8 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
       <div class="quem" id="quem"></div>
     </div>
     <nav id="nav" aria-label="Menu"></nav>
-    <div class="pe">Ao vivo: cada movimento vem do registro real de um robô ou agente do escritório. O que ainda não está ligado aparece assim, sem inventar.</div>
+    <div class="quem" id="quem-logado"></div>
+    <div class="pe">Dados ao vivo do Infinitum (cards), do SYNC (publicações) e do Instagram. Só leitura: nada é alterado por aqui.</div>
   </aside>
 
   <main>
@@ -325,7 +375,7 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
 
     <!-- ===================== MESA DO JURIDICO ===================== -->
     <section id="v-mesa-jur" hidden>
-      <div class="topo"><div><h1>Minha mesa</h1><p>Publicações pendentes com a análise do motor da controladoria. "Produzir peça" põe na fila da rotina de peças; a minuta vai para a revisão do advogado no card do Infinitum. Nada é protocolado.</p></div></div>
+      <div class="topo"><div><h1 style="font-size:20px">Publicações pendentes (SYNC)</h1><p>Publicações pendentes com a análise do motor da controladoria. "Produzir peça" põe na fila da rotina de peças; a minuta vai para a revisão do advogado no card do Infinitum. Nada é protocolado.</p></div></div>
       <div style="height:12px"></div>
       <div class="mesa" id="mesa-jur"></div>
     </section>
@@ -339,16 +389,60 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mu
 
     <!-- ===================== MESA DO MARKETING ===================== -->
     <section id="v-mesa-mkt" hidden>
-      <div class="topo"><div><h1>Minha mesa</h1><p>Cada pedido roda um agente do marketing (Claude Code da assinatura). Tudo sai como arquivo para aprovação, dentro do Provimento 205/2021 da OAB. Nada é publicado.</p></div></div>
+      <div class="topo"><div><h1 style="font-size:20px">Pedidos ao marketing</h1><p>Cada pedido roda um agente do marketing (Claude Code da assinatura). Tudo sai como arquivo para aprovação, dentro do Provimento 205/2021 da OAB. Nada é publicado.</p></div></div>
       <div style="height:12px"></div>
       <div class="mesa" id="mesa-mkt"></div>
     </section>
 
     <!-- ===================== NUMEROS DO INSTAGRAM (dados reais) ===================== -->
     <section id="v-marketing" hidden>
-      <div class="topo"><div><h1>Números do Instagram <span class="ig-real">dados reais</span></h1><p>Lidos da conta do escritório pela API da Meta, no servidor do escritório. Atualiza a cada 30 minutos. Nenhum número é estimado.</p></div></div>
+      <div class="topo"><div><h1>Marketing <span class="ig-real">dados reais</span></h1><p>Anúncios e Instagram lidos pela API da Meta. Atualiza a cada 30 minutos. Nenhum número é estimado.</p></div></div>
       <div style="height:12px"></div>
       <div id="ig-corpo"><div class="card"><p class="nota" style="margin:0">Lendo o Instagram…</p></div></div>
+    </section>
+
+    <!-- ===================== MINHAS TAREFAS (cards do Infinitum) ===================== -->
+    <section id="v-tarefas" hidden>
+      <div class="topo"><div><h1>Minhas tarefas</h1><p>Cards abertos do Infinitum em que a pessoa é responsável, do mais urgente para o menos urgente.</p></div>
+        <div class="dir"><select id="tf-pessoa" class="sel-pessoa" aria-label="Tarefas de quem"></select></div></div>
+      <div style="height:12px"></div>
+      <div id="tf-corpo"><div class="card"><p class="nota" style="margin:0">Lendo o Infinitum…</p></div></div>
+    </section>
+
+    <!-- ===================== CONTROLADORIA (SYNC + Infinitum) ===================== -->
+    <section id="v-controladoria" hidden>
+      <div class="topo"><div><h1>Controladoria</h1><p>Publicações do SYNC cruzadas com os cards do Infinitum: prazos, atrasados, segredo de justiça e com quem está.</p></div></div>
+      <div style="height:12px"></div>
+      <div id="ct-corpo"><div class="card"><p class="nota" style="margin:0">Lendo o SYNC e o Infinitum…</p></div></div>
+    </section>
+
+    <!-- ===================== PRODUCAO DE PECAS ===================== -->
+    <section id="v-pecas" hidden>
+      <div class="topo"><div><h1>Produção de peças</h1><p>Peças em elaboração e em revisão nos cards do Infinitum. Abaixo, as publicações pendentes para pedir uma peça e o pedido de revisão.</p></div></div>
+      <div style="height:12px"></div>
+      <div id="pc-corpo"><div class="card"><p class="nota" style="margin:0">Lendo o Infinitum…</p></div></div>
+    </section>
+
+    <!-- ===================== PROCESSOS (Infinitum x SYNC x cards) ===================== -->
+    <section id="v-processos" hidden>
+      <div class="topo"><div><h1>Processos</h1><p>Cadastro do Infinitum cruzado com a carteira monitorada no SYNC e com os cards abertos da controladoria.</p></div></div>
+      <div style="height:12px"></div>
+      <div id="pr-corpo"><div class="card"><p class="nota" style="margin:0">Lendo os processos…</p></div></div>
+    </section>
+
+    <!-- ===================== FINANCEIRO (lancamentos lidos do ADVBOX) ===================== -->
+    <section id="v-financeiro" hidden>
+      <div class="topo"><div><h1>Financeiro</h1><p>Contas a receber e a pagar do módulo financeiro do sistema, lidas do ADVBOX.</p></div>
+        <div class="dir"><input type="month" id="fn-mes" class="sel-pessoa" style="min-width:0" aria-label="Mês"><button class="btn sec" id="fn-atualizar">Atualizar do ADVBOX</button></div></div>
+      <div style="height:12px"></div>
+      <div id="fn-corpo"><div class="card"><p class="nota" style="margin:0">Lendo o financeiro…</p></div></div>
+    </section>
+
+    <!-- ===================== RH ===================== -->
+    <section id="v-rh" hidden>
+      <div class="topo"><div><h1>RH</h1><p>Colaboradores, ponto de hoje e pedidos de ausência.</p></div></div>
+      <div style="height:12px"></div>
+      <div id="rh-corpo"><div class="card"><p class="nota" style="margin:0">Lendo o RH…</p></div></div>
     </section>
 
     <!-- ===================== OUTRAS ABAS ===================== -->
@@ -1040,11 +1134,11 @@ $("#pausar").onclick = () => { pausado = !pausado; $("#pausar").textContent = pa
 const ICN = {
   inicio: "M3 11l9-7 9 7M5 10v10h14V10", processos: "M5 3h14v18H5zM9 8h6M9 12h6M9 16h4", prazos: "M8 3v3M16 3v3M4 7h16v13H4zM8 12h3",
   clientes: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5",
-  financeiro: "M4 7h16v10H4zM4 11h16M8 15h3", comercial: "M4 19V9M10 19V5M16 19v-7M21 19H3", equipe: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6",
+  financeiro: "M4 7h16v10H4zM4 11h16M8 15h3", pecas: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h4", comercial: "M4 19V9M10 19V5M16 19v-7M21 19H3", equipe: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6",
   agentes: "M7 9h10v9H7zM12 5v4M10 13h.01M14 13h.01M5 12v3M19 12v3M11 4h2", mesa: "M3 10h18M5 10v9M19 10v9M8 6h8v4H8z", cobrancas: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
 };
 const MENU = {
-  gestor: [["inicio", "Início"], ["controladoria", "Controladoria", "prazos"], ["processos", "Processos"], ["clientes", "Clientes"], ["marketing", "Marketing", "comercial"], ["financeiro", "Financeiro"], ["equipe", "Equipe"], ["agentes", "Meus agentes"]],
+  gestor: [["tarefas", "Minhas tarefas", "mesa"], ["controladoria", "Controladoria", "prazos"], ["pecas", "Produção de peças", "pecas"], ["processos", "Processos"], ["marketing", "Marketing", "comercial"], ["financeiro", "Financeiro"], ["rh", "RH", "equipe"], ["agentes", "Agentes trabalhando"]],
   juridico: [["mesa-jur", "Minha mesa", "mesa"], ["prazos", "Prazos"], ["clientes", "Clientes"], ["agentes", "Agentes do jurídico"]],
   financeiro: [["mesa-fin", "Minha mesa", "mesa"], ["cobrancas", "Cobranças"], ["agentes", "Agentes do financeiro"]],
   marketing: [["mesa-mkt", "Minha mesa", "mesa"], ["marketing", "Números do Instagram", "comercial"], ["agentes", "Agentes do marketing"]],
@@ -1063,14 +1157,21 @@ function desenharMenu() {
 }
 function abrir(v) {
   tela = v;
-  ["agentes", "inicio", "mesa-jur", "mesa-fin", "mesa-mkt", "marketing"].forEach(s => { $("#v-" + s).hidden = s !== v; });
-  $("#v-outra").hidden = ["agentes", "inicio", "mesa-jur", "mesa-fin", "mesa-mkt", "marketing"].includes(v);
+  // marketing = numeros do Instagram + pedidos; pecas = esteira do Infinitum + publicacoes pendentes (mesa do juridico)
+  const JUNTO = {marketing: ["mesa-mkt"], pecas: ["mesa-jur"]};
+  const TELAS = ["agentes", "inicio", "mesa-jur", "mesa-fin", "mesa-mkt", "marketing", "tarefas", "controladoria", "pecas", "processos", "financeiro", "rh"];
+  TELAS.forEach(s => { $("#v-" + s).hidden = !(s === v || (JUNTO[v] || []).includes(s)); });
+  $("#v-outra").hidden = TELAS.includes(v);
   if (!$("#v-outra").hidden) $("#outra-t").textContent = (MENU[role].find(m => m[0] === v) || [, "Tela"])[1];
   desenharMenu();
   if (v === "agentes") { fundoS = 0; feedSujo = true; desenharLista(); desenharFicha(); }
   if (v === "inicio") { desenharInicio(); carregarInicio(); }
-  if (v === "marketing") desenharInstagram();
-  if (v === "mesa-jur") carregarMesaJur();
+  if (v === "marketing") { desenharInstagram(); desenharPedidos(); }
+  if (v === "tarefas" || v === "controladoria" || v === "pecas") carregarCentral();
+  if (v === "mesa-jur" || v === "pecas") carregarMesaJur();
+  if (v === "processos") carregarProcessos();
+  if (v === "financeiro") carregarFinanceiro();
+  if (v === "rh") carregarRH();
   if (v === "mesa-mkt") desenharPedidos();
   scrollTo({top: 0});
 }
@@ -1088,36 +1189,232 @@ function trocarPapel(r) {
 }
 document.querySelectorAll(".seg button").forEach(b => b.onclick = () => trocarPapel(b.dataset.role));
 $("#ini-abrir").onclick = () => abrir("agentes");
-$("#outra-ir").onclick = () => abrir("agentes");
+$("#outra-ir").onclick = () => abrir(TELA_INICIAL);
+
+// ======================================================== painel novo (11/12/2026): tarefas, controladoria e pecas
+// Uma leitura so (/api/painel-gestor/central) alimenta as tres telas; relida a cada 2 min.
+const TELA_INICIAL = (() => { const h = location.hash.slice(1); return ["marketing", "tarefas", "controladoria", "pecas", "processos", "financeiro", "rh", "agentes"].includes(h) ? h : "tarefas"; })();
+let CENTRAL = null, centralLido = 0, centralLendo = false, PESSOA = "";
+function carregarCentral(forcar) {
+  if (CENTRAL) desenharCentral();
+  if (centralLendo || (!forcar && Date.now() - centralLido < 120000)) return;
+  centralLendo = true;
+  api("/api/painel-gestor/central").then(d => { CENTRAL = d; centralLido = Date.now(); desenharCentral(); })
+    .catch(e => { ["#tf-corpo", "#ct-corpo", "#pc-corpo"].forEach(id => { if (!CENTRAL) $(id).innerHTML = `<div class="card"><p class="nota" style="margin:0">Não consegui ler os dados: ${esc(e.message)}</p></div>`; }); })
+    .finally(() => { centralLendo = false; });
+}
+function desenharCentral() {
+  if (!CENTRAL) return;
+  if (tela === "tarefas") desenharTarefas();
+  if (tela === "controladoria") desenharControladoria();
+  if (tela === "pecas") desenharPecas();
+}
+const dBR = s => s ? String(s).slice(8, 10) + "/" + String(s).slice(5, 7) + "/" + String(s).slice(0, 4) : "—";
+const procFmt = p => { const d = String(p || "").replace(/\D/g, ""); return d.length === 20 ? `${d.slice(0, 7)}-${d.slice(7, 9)}.${d.slice(9, 13)}.${d[13]}.${d.slice(14, 16)}.${d.slice(16)}` : (p || ""); };
+const kpi = (v, t, cls) => `<div class="num"><b${cls ? ` class="${cls}"` : ""}>${v == null ? "—" : v}</b><span>${esc(t)}</span></div>`;
+const vazio = t => `<p class="nota" style="margin:0">${esc(t)}</p>`;
+function situacao(x) {
+  const h = CENTRAL.hoje;
+  if (x.fatal && x.fatal < h) return ["crit", "fatal vencido " + fmtD(x.fatal)];
+  if (x.atrasado) return ["crit", "atrasado desde " + fmtD(x.quando)];
+  if (x.quando === h) return ["warn", "para hoje"];
+  if (x.fatal) return [x.fatal <= h ? "crit" : "warn", "fatal " + fmtD(x.fatal)];
+  if (x.quando) return ["ok", "até " + fmtD(x.quando)];
+  return ["ok", "sem data"];
+}
+function tabelaCards(lista, comResp) {
+  if (!lista.length) return vazio("Nada aqui.");
+  return `<div class="tab-wrap"><table class="lin"><thead><tr><th>Situação</th><th>Tarefa</th><th>Fase</th>${comResp ? "<th>Responsáveis</th>" : ""}</tr></thead><tbody>` +
+    lista.map(x => { const s = situacao(x); return `<tr><td><span class="prazo ${s[0]}">${esc(s[1])}</span>${x.segredo ? ` <span class="prazo warn">segredo</span>` : ""}</td>
+      <td><b>${esc(x.titulo)}</b>${x.processo ? `<div class="nota" style="margin:2px 0 0"><code>${esc(procFmt(x.processo))}</code></div>` : ""}</td>
+      <td>${esc(x.fase)}</td>${comResp ? `<td>${esc((x.responsaveis || []).filter(r => r !== "sem nome").join(", ") || "sem responsável")}</td>` : ""}</tr>`; }).join("") + `</tbody></table></div>`;
+}
+function desenharTarefas() {
+  const d = CENTRAL, sel = $("#tf-pessoa");
+  const opcoes = [["", "Minhas tarefas"]].concat(d.pessoas.map(p => [p, p]));
+  if (sel.options.length !== opcoes.length) {
+    sel.innerHTML = opcoes.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+    sel.value = PESSOA; sel.onchange = () => { PESSOA = sel.value; desenharTarefas(); };
+  }
+  const lista = PESSOA ? (d.por_pessoa[PESSOA] || []) : d.minhas;
+  const atras = lista.filter(x => x.atrasado || (x.fatal && x.fatal < d.hoje)).length;
+  const hoje = lista.filter(x => x.quando === d.hoje).length;
+  let h = `<div class="card numeros">${kpi(lista.length, "tarefas abertas")}${kpi(atras, "atrasadas", atras ? "alerta" : "")}${kpi(hoje, "para hoje")}${kpi(lista.filter(x => x.fatal).length, "com prazo fatal")}</div><div style="height:12px"></div>`;
+  h += `<div class="card">${lista.length ? tabelaCards(lista, true) : vazio(PESSOA ? "Nenhum card aberto com esta pessoa." : `Nenhum card aberto no Infinitum com você (${NOME_USUARIO}) como responsável.`)}</div>`;
+  h += avisoInfinitum();
+  $("#tf-corpo").innerHTML = h;
+}
+function avisoInfinitum() {
+  const i = CENTRAL.infinitum || {};
+  if (!i.carregado) return `<div style="height:12px"></div><div class="card"><p class="nota" style="margin:0"><b>O Infinitum não respondeu agora</b>${i.erro ? " (" + esc(i.erro) + ")" : ""}. Os cards aparecem quando a leitura voltar.</p></div>`;
+  return `<p class="nota" style="margin:10px 2px 0">Infinitum lido às ${i.lido_em ? new Date(i.lido_em * 1000).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"}) : "—"}.</p>`;
+}
+function desenharControladoria() {
+  const d = CENTRAL, r = d.resumo;
+  let h = `<div class="card numeros">${kpi(r.fatais_proximos, "fatais em até 2 dias", r.fatais_proximos ? "alerta" : "")}${kpi(r.fatais_vencidos, "fatais vencidos", r.fatais_vencidos ? "alerta" : "")}${kpi(r.prazos_semana, "prazos na semana")}${kpi(r.atrasados, "tarefas atrasadas", r.atrasados ? "alerta" : "")}</div>
+    <div style="height:10px"></div><div class="card numeros">${kpi(r.novas, "publicações em 7 dias")}${kpi(r.novas_sem_card, "publicações sem tarefa", r.novas_sem_card ? "alerta" : "")}${kpi(r.segredo, "segredo de justiça p/ conferir")}${kpi(r.cards_abertos, "cards abertos")}</div><div style="height:12px"></div>`;
+  const prazos = d.prazos.map(p => ({...p, quando: p.interno || p.fatal, atrasado: p.vencido}));
+  h += `<div class="card"><h3>Prazos da semana</h3><div class="sub">Cards abertos com prazo fatal até daqui a 7 dias (vencidos no topo).</div>${tabelaCards(prazos, true)}</div><div style="height:12px"></div>`;
+  h += `<div class="card"><h3>Atrasados</h3><div class="sub">Data de trabalho vencida (prazo interno, entrega ou fatal).</div>${d.atrasados.length ? `<div class="tab-wrap"><table class="lin"><thead><tr><th>Desde</th><th>Tarefa</th><th>Fase</th><th>Com quem</th></tr></thead><tbody>` +
+    d.atrasados.map(a => `<tr><td><span class="prazo crit">${a.dias} dia${a.dias === 1 ? "" : "s"}</span><div class="nota" style="margin:2px 0 0">${fmtD(a.desde)}</div></td><td><b>${esc(a.titulo)}</b></td><td>${esc(a.fase)}</td><td>${esc((a.responsaveis || []).filter(x => x !== "sem nome").join(", ") || "sem responsável")}</td></tr>`).join("") + `</tbody></table></div>` : vazio("Nenhuma tarefa atrasada.")}</div><div style="height:12px"></div>`;
+  h += `<div class="g2"><div class="card"><h3>Com quem está</h3><div class="sub">Cards abertos por responsável (atrasados entre parênteses).</div>` +
+    (d.carga_por_responsavel.length ? `<ul class="agora">${d.carga_por_responsavel.map(c => { const at = (d.atrasados_por_responsavel.find(x => x.k === c.k) || {}).v; return `<li><span><b>${esc(c.k)}</b> · ${c.v} card${c.v === 1 ? "" : "s"}${at ? ` <span class="prazo crit">${at} atrasado${at === 1 ? "" : "s"}</span>` : ""}</span></li>`; }).join("")}</ul>` : vazio("Sem cards abertos.")) + `</div>`;
+  h += `<div class="card"><h3>Segredo de justiça</h3><div class="sub">Publicações e cards que precisam ser conferidos nos autos.</div>` +
+    (d.segredo.length ? `<ul class="agora">${d.segredo.slice(0, 30).map(s => `<li><span><code>${esc(procFmt(s.processo))}</code> ${s.tribunal ? "· " + esc(s.tribunal) : ""} · ${fmtD(s.data)}${s.conferir_ate ? ` · conferir até <b>${fmtD(s.conferir_ate)}</b>` : ""}${s.link ? ` · <a href="${esc(s.link)}" target="_blank" rel="noopener">abrir no tribunal</a>` : ""}</span></li>`).join("")}</ul>${d.segredo.length > 30 ? `<p class="nota">+ ${d.segredo.length - 30} outros.</p>` : ""}` : vazio("Nada aguardando conferência.")) + `</div></div><div style="height:12px"></div>`;
+  h += `<div class="card"><h3>Publicações dos últimos 7 dias</h3><div class="sub">Do SYNC, com o card do Infinitum quando já virou tarefa.</div>${d.novas.length ? `<div class="tab-wrap"><table class="lin"><thead><tr><th>Chegou</th><th>Processo</th><th>Ato</th><th>Tarefa no Infinitum</th></tr></thead><tbody>` +
+    d.novas.map(n => `<tr><td>${fmtD(n.chegou)}</td><td><code>${esc(procFmt(n.processo))}</code><div class="nota" style="margin:2px 0 0">${esc(n.tribunal || "")}</div></td><td>${esc(n.ato)}${n.segredo ? ` <span class="prazo warn">segredo</span>` : ""}</td><td>${n.card ? `<span class="prazo ${n.card.fechado ? "ok" : "warn"}">${esc(n.card.fase)}</span>` : `<span class="prazo crit">sem tarefa</span>`}</td></tr>`).join("") + `</tbody></table></div>` : vazio("Nenhuma publicação nos últimos 7 dias.")}</div>`;
+  h += avisoInfinitum();
+  $("#ct-corpo").innerHTML = h;
+}
+function desenharPecas() {
+  const d = CENTRAL, ps = d.pecas;
+  const fases = {};
+  ps.forEach(p => { fases[p.fase] = (fases[p.fase] || 0) + 1; });
+  let h = `<div class="card numeros">${kpi(ps.length, "peças em andamento")}${Object.entries(fases).map(([f, n]) => kpi(n, f)).join("")}${kpi(ps.filter(x => x.atrasado || (x.fatal && x.fatal < d.hoje)).length, "atrasadas", "alerta")}</div><div style="height:12px"></div>`;
+  h += `<div class="card"><h3>Esteira de peças</h3><div class="sub">Cards do Infinitum nas fases de elaboração e revisão.</div>${tabelaCards(ps, true)}</div>`;
+  h += avisoInfinitum();
+  $("#pc-corpo").innerHTML = h;
+}
+setInterval(() => { if (["tarefas", "controladoria", "pecas"].includes(tela)) carregarCentral(); }, 120000);
+// ---- Processos
+let PROC = null, PROC_F = {q: "", status: "Ativo", area: "", so: ""};
+function carregarProcessos() {
+  if (PROC) return desenharProcessos();
+  api("/api/painel-gestor/processos").then(d => { PROC = d; desenharProcessos(); })
+    .catch(e => { $("#pr-corpo").innerHTML = `<div class="card">${vazio("Não consegui ler os processos: " + e.message)}</div>`; });
+}
+function desenharProcessos() {
+  const d = PROC, f = PROC_F;
+  const opt = (lista, v, todos) => `<option value="">${todos}</option>` + lista.filter(x => x[0]).map(([k, q]) => `<option value="${esc(k)}"${k === v ? " selected" : ""}>${esc(k)} (${q})</option>`).join("");
+  let h = `<div class="card numeros">${kpi(d.total, "processos no Infinitum")}${kpi(d.ativos, "ativos")}${kpi(d.no_sync, "monitorados no SYNC")}${kpi(d.com_card, "com card aberto")}${kpi(d.so_no_sync_recentes, "no SYNC, recentes, sem cadastro", d.so_no_sync_recentes ? "alerta" : "")}${kpi(d.sem_numero, "cadastros sem nº CNJ válido")}</div><div style="height:12px"></div>
+  <div class="card"><div class="form-pedido" style="margin:0"><input class="larga" id="pr-q" placeholder="Buscar por número, cliente, parte contrária ou tipo de ação" value="${esc(f.q)}">
+    <select id="pr-status">${opt(d.por_status, f.status, "Todos os status")}</select><select id="pr-area">${opt(d.por_area, f.area, "Todas as áreas")}</select>
+    <select id="pr-so"><option value="">Todos</option><option value="prazo"${f.so === "prazo" ? " selected" : ""}>Com próximo prazo</option><option value="intim"${f.so === "intim" ? " selected" : ""}>Com intimação aberta</option><option value="card"${f.so === "card" ? " selected" : ""}>Com card aberto</option><option value="semsync"${f.so === "semsync" ? " selected" : ""}>Fora do SYNC</option><option value="sosync"${f.so === "sosync" ? " selected" : ""}>Só no SYNC (sem cadastro)</option><option value="semnum"${f.so === "semnum" ? " selected" : ""}>Cadastro sem nº CNJ válido</option></select></div></div><div style="height:12px"></div><div id="pr-lista"></div>`;
+  $("#pr-corpo").innerHTML = h;
+  const lista = () => {
+    const q = f.q.trim().toLowerCase();
+    if (f.so === "sosync") {
+      const l = d.so_no_sync.filter(x => !q || [x.numero, x.polo_ativo, x.polo_passivo, x.classe].join(" ").toLowerCase().includes(q));
+      $("#pr-lista").innerHTML = `<div class="card"><h3>No SYNC e sem cadastro no Infinitum</h3><div class="sub">Processos que o SYNC monitora (pelas OABs) e que não estão no cadastro do Infinitum: ${d.so_no_sync_recentes} recente(s) no topo (intimação aberta ou andamento no último ano). Os antigos costumam ser caso encerrado, agravo ou precatória com número próprio do tribunal.</div>${l.length ? `<div class="tab-wrap"><table class="lin"><thead><tr><th>Processo</th><th>Classe</th><th>Partes</th><th>Último andamento</th><th>Intimações abertas</th></tr></thead><tbody>` +
+        l.slice(0, 300).map(x => `<tr><td><code>${esc(x.numero)}</code><div class="nota" style="margin:2px 0 0">${esc(x.tribunal || "")}</div></td><td>${esc(x.classe || "")}</td><td>${esc(x.polo_ativo || "")} × ${esc(x.polo_passivo || "")}</td><td>${x.recente ? `<span class="prazo warn">${x.ultimo_andamento ? fmtD(x.ultimo_andamento) + "/" + x.ultimo_andamento.slice(2, 4) : "recente"}</span>` : (x.ultimo_andamento ? fmtD(x.ultimo_andamento) + "/" + x.ultimo_andamento.slice(2, 4) : "—")}</td><td>${x.intimacoes_abertas || 0}</td></tr>`).join("") + `</tbody></table></div>` : vazio("Nenhum.")}</div>`;
+      return;
+    }
+    const l = d.itens.filter(x => (!f.status || x.status === f.status) && (!f.area || x.area === f.area)
+      && (f.so !== "semnum" || x.numero.replace(/\D/g, "").length !== 20) && (f.so !== "prazo" || x.proximo_prazo) && (f.so !== "intim" || x.intimacoes_abertas) && (f.so !== "card" || x.cards_abertos) && (f.so !== "semsync" || !x.no_sync)
+      && (!q || [x.numero, x.cliente, x.adversa, x.tipo].join(" ").toLowerCase().includes(q)))
+      .sort((a, b) => (a.proximo_prazo || "9999").localeCompare(b.proximo_prazo || "9999"));
+    $("#pr-lista").innerHTML = `<div class="card"><div class="sub" style="margin-bottom:8px">${l.length} processo(s)${l.length > 300 ? " · mostrando os 300 primeiros" : ""}, do próximo prazo para o mais distante.</div>${l.length ? `<div class="tab-wrap"><table class="lin"><thead><tr><th>Processo</th><th>Cliente × parte contrária</th><th>Área · ação</th><th>Fase · status</th><th>SYNC</th><th>Próximo prazo</th></tr></thead><tbody>` +
+      l.slice(0, 300).map(x => `<tr><td><code>${esc(x.numero)}</code><div class="nota" style="margin:2px 0 0">${esc(x.tribunal)}${x.segredo ? " · segredo" : ""}</div></td><td><b>${esc(x.cliente || "—")}</b>${x.adversa ? `<div class="nota" style="margin:2px 0 0">× ${esc(x.adversa)}</div>` : ""}</td>
+        <td>${esc(x.area || "—")}<div class="nota" style="margin:2px 0 0">${esc(x.tipo)}</div></td><td>${esc(x.fase || "—")}<div class="nota" style="margin:2px 0 0">${esc(x.status)}${x.cards_abertos ? ` · <span class="prazo warn">${x.cards_abertos} card(s)</span>` : ""}</div></td>
+        <td>${x.no_sync ? `<span class="prazo ok">sim</span>${x.intimacoes_abertas ? `<div class="nota" style="margin:2px 0 0">${x.intimacoes_abertas} intimação(ões)</div>` : ""}` : `<span class="prazo warn">não</span>`}</td>
+        <td>${x.proximo_prazo ? `<span class="prazo ${x.proximo_prazo < new Date().toISOString().slice(0, 10) ? "crit" : "warn"}">${fmtD(x.proximo_prazo)}/${x.proximo_prazo.slice(2, 4)}</span><div class="nota" style="margin:2px 0 0">${esc(x.proximo_ato)}</div>` : "—"}</td></tr>`).join("") + `</tbody></table></div>` : vazio("Nenhum processo com esse filtro.")}</div>`;
+  };
+  lista();
+  let t = 0;
+  $("#pr-q").oninput = e => { f.q = e.target.value; clearTimeout(t); t = setTimeout(lista, 200); };
+  $("#pr-status").onchange = e => { f.status = e.target.value; lista(); };
+  $("#pr-area").onchange = e => { f.area = e.target.value; lista(); };
+  $("#pr-so").onchange = e => { f.so = e.target.value; lista(); };
+}
+
+// ---- Financeiro
+const brlF = x => x == null ? "—" : Number(x).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+function carregarFinanceiro() {
+  const mesI = $("#fn-mes");
+  if (!mesI.value) mesI.value = new Date().toISOString().slice(0, 7);
+  mesI.onchange = carregarFinanceiro;
+  $("#fn-atualizar").onclick = () => {
+    const b = $("#fn-atualizar"); b.disabled = true; b.textContent = "Lendo o ADVBOX…";
+    api("/api/fin/sincronizar", {method: "POST"}).then(r => toast(`Financeiro atualizado: ${r.novos} novo(s), ${r.alterados} alterado(s).`))
+      .catch(e => toast(e.message)).finally(() => { b.disabled = false; b.textContent = "Atualizar do ADVBOX"; carregarFinanceiro(); });
+  };
+  const mes = mesI.value, hoje = new Date().toISOString().slice(0, 10), em7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  Promise.all([api("/api/fin/resumo?mes=" + mes), api("/api/painel-gestor/fin-status").catch(() => ({})),
+    api("/api/fin/lancamentos?tipo=receita&situacao=vencida&limite=2000").catch(() => ({})),
+    api(`/api/fin/lancamentos?situacao=aberta&de=${hoje}&ate=${em7}&limite=500`).catch(() => ({}))])
+    .then(([r, st, venc, prox]) => {
+      const L = x => (x && (x.lancamentos || x.itens || (Array.isArray(x) ? x : []))) || [];
+      const v = L(venc).sort((a, b) => (b.valor || 0) - (a.valor || 0)), p = L(prox).sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)));
+      const c = (t, o) => kpi(brlF(o.total), `${t} (${o.qtd})`);
+      const tab = (l, n) => l.length ? `<div class="tab-wrap"><table class="lin"><thead><tr><th>Vencimento</th><th>Descrição</th><th>Cliente / fornecedor</th><th style="text-align:right">Valor</th></tr></thead><tbody>` +
+        l.slice(0, n).map(x => `<tr><td>${fmtD(x.vencimento)}/${String(x.vencimento || "").slice(2, 4)}${x.tipo ? `<div class="nota" style="margin:2px 0 0">${x.tipo === "receita" ? "a receber" : "a pagar"}</div>` : ""}</td><td>${esc(x.descricao || "")}</td><td>${esc(x.pessoa_nome || "")}</td><td style="text-align:right;white-space:nowrap">${brlF(x.valor || 0)}</td></tr>`).join("") + `</tbody></table></div>${l.length > n ? `<p class="nota">+ ${l.length - n} outros.</p>` : ""}` : vazio("Nada aqui.");
+      const nomeMes = new Date(mes + "-15").toLocaleDateString("pt-BR", {month: "long", year: "numeric"});
+      let h = `<h3 style="margin:0 2px 8px">${esc(nomeMes)}</h3><div class="card numeros">${c("a receber no mês", r.receber_mes)}${c("recebido", r.recebido_mes)}${c("a pagar no mês", r.pagar_mes)}${c("pago", r.pago_mes)}</div>
+        <div style="height:10px"></div><div class="card numeros">${kpi(brlF((r.receber_vencidas || {}).total), `a receber vencido (${(r.receber_vencidas || {}).qtd || 0})`, "alerta")}${kpi(brlF((r.pagar_vencidas || {}).total), `a pagar vencido (${(r.pagar_vencidas || {}).qtd || 0})`, "alerta")}${kpi(brlF((r.vence_hoje || {}).total), `vence hoje (${(r.vence_hoje || {}).qtd || 0})`)}</div><div style="height:12px"></div>`;
+      h += `<div class="card"><h3>Vence nos próximos 7 dias</h3><div class="sub">Receitas e despesas em aberto.</div>${tab(p, 60)}</div><div style="height:12px"></div>`;
+      h += `<div class="card"><h3>A receber vencido</h3><div class="sub">Maiores valores primeiro.</div>${tab(v, 40)}</div>`;
+      h += `<p class="nota" style="margin:10px 2px 0">${st.em ? `Lido do ADVBOX em ${new Date(st.em * 1000).toLocaleString("pt-BR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"})} por ${esc(st.por || "")}${st.erro ? " · erro: " + esc(st.erro) : ""}.` : ""} Asaas (cobrança e nota fiscal) ainda não está ligado.</p>`;
+      $("#fn-corpo").innerHTML = h;
+    }).catch(e => { $("#fn-corpo").innerHTML = `<div class="card">${vazio("Não consegui ler o financeiro: " + e.message)}</div>`; });
+}
+
+// ---- RH
+function carregarRH() {
+  Promise.all([api("/api/rh/resumo"), api("/api/rh/colaboradores")]).then(([r, c]) => {
+    const cs = c.colaboradores || [];
+    const PT = {trabalhando: ["ok", "trabalhando"], saiu: ["ok", "já saiu"], sem_registro: ["warn", "sem registro"]};
+    let h = `<div class="card numeros">${kpi(r.ativos, "ativos")}${kpi(r.trabalhando, "trabalhando agora")}${kpi(r.ausentes_hoje, "ausentes hoje")}${kpi(r.pedidos_pendentes, "pedidos de ausência pendentes", r.pedidos_pendentes ? "alerta" : "")}</div><div style="height:12px"></div>
+      <div class="card"><h3>Colaboradores</h3>${cs.length ? `<div class="tab-wrap"><table class="lin"><thead><tr><th>Nome</th><th>Cargo · setor</th><th>Contrato</th><th>Admissão</th><th>Hoje</th></tr></thead><tbody>` +
+      cs.map(x => { const p = x.ausente_hoje ? ["warn", "ausente: " + x.ausente_hoje] : (PT[x.ponto_hoje] || ["ok", x.ponto_hoje || "—"]); return `<tr><td><b>${esc(x.nome)}</b><div class="nota" style="margin:2px 0 0">${esc(x.email || "")}</div></td><td>${esc(x.cargo || "—")}${x.setor ? " · " + esc(x.setor) : ""}</td><td>${esc(x.tipo_contrato || "—")}</td><td>${x.data_admissao ? fmtD(x.data_admissao) + "/" + x.data_admissao.slice(2, 4) : "—"}</td><td><span class="prazo ${p[0]}">${esc(p[1])}</span></td></tr>`; }).join("") + `</tbody></table></div>` : vazio("Nenhum colaborador cadastrado.")}</div>`;
+    if (cs.length < 3) h += `<div style="height:12px"></div><div class="card"><p class="nota" style="margin:0"><b>Só ${cs.length} pessoa(s) cadastrada(s) no RH.</b> A equipe (Evania, João Guilherme e demais) ainda não foi cadastrada, então ponto, ausências e admissão ficam vazios. O cadastro é feito na tela de RH do sistema: <a href="/rh">abrir o cadastro</a>.</p></div>`;
+    $("#rh-corpo").innerHTML = h;
+  }).catch(e => { $("#rh-corpo").innerHTML = `<div class="card">${vazio("Não consegui ler o RH: " + e.message)}</div>`; });
+}
+
 
 // Numeros do Instagram: le /api/campanhas/instagram do servidor do escritorio, com o login do sistema.
+let MKT_DIAS = 30;
 function desenharInstagram() {
   const alvo = $("#ig-corpo");
-  let token = "";
-  try { token = localStorage.getItem("esc_token") || ""; } catch (e) {}
   const aviso = t => { alvo.innerHTML = `<div class="card"><p class="nota" style="margin:0">${t}</p></div>`; };
-  if (!token) { aviso('Entre no sistema do escritório para ver os números. <a href="/login">Fazer login</a>'); return; }
-  fetch("/api/campanhas/instagram", {headers: {Authorization: "Bearer " + token}})
-    .then(r => { if (r.status === 401) throw {login: true}; if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(g => {
-      const n = x => x == null ? "—" : Number(x).toLocaleString("pt-BR");
-      const dt = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "";
-      const card = (r, v, d) => `<div class="card ig-kpi"><div class="r">${esc(r)}</div><div class="v">${v}</div><div class="d">${esc(d || "")}</div></div>`;
+  if (!TOKEN) { aviso('Entre no sistema do escritório para ver os números. <a href="/login">Fazer login</a>'); return; }
+  const dias = MKT_DIAS, preset = {7: "last_7d", 30: "last_30d", 90: "last_90d"}[dias];
+  const sel = `<div class="ctl" role="group" aria-label="Período" style="margin-bottom:12px">${[7, 30, 90].map(d => `<button data-dias="${d}" aria-pressed="${d === dias}">${d} dias</button>`).join("")}</div>`;
+  alvo.innerHTML = sel + `<div class="card"><p class="nota" style="margin:0">Lendo o Instagram e os anúncios dos últimos ${dias} dias…</p></div>`;
+  const ligar = () => alvo.querySelectorAll("button[data-dias]").forEach(b => b.onclick = () => { MKT_DIAS = +b.dataset.dias; desenharInstagram(); });
+  ligar();
+  const n = x => x == null ? "—" : Number(x).toLocaleString("pt-BR");
+  const brl = x => x == null ? "—" : Number(x).toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+  const dt = d => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "";
+  const card = (r, v, d) => `<div class="card ig-kpi"><div class="r">${esc(r)}</div><div class="v">${v}</div><div class="d">${esc(d || "")}</div></div>`;
+  Promise.all([
+    api("/api/campanhas/instagram?dias=" + dias).catch(e => ({erro: e.message})),
+    api("/api/campanhas/dashboard?periodo=" + preset).catch(e => ({erro: e.message})),
+  ]).then(([g, ads]) => {
+    if (MKT_DIAS !== dias) return;
+    let h = sel;
+    // anuncios (Meta Ads)
+    const t = (ads && ads.total) || {};
+    h += `<h3 style="margin:4px 2px 8px">Anúncios (Meta Ads) · últimos ${dias} dias</h3>`;
+    if (ads.erro && !ads.campanhas) h += `<div class="card"><p class="nota" style="margin:0">Não consegui ler os anúncios: ${esc(String(ads.erro))}</p></div>`;
+    else {
+      h += `<div class="ig-kpis">` + card("Investido", brl(t.gasto), (ads.campanhas || []).length + " campanha(s) no período") + card("Conversas iniciadas", n(t.conversas), t.custo_por_conversa ? brl(t.custo_por_conversa) + " por conversa" : "") +
+        card("Alcance dos anúncios", n(t.alcance), n(t.impressoes) + " impressões") + card("Cliques", n(t.cliques), t.ctr ? "CTR " + String(t.ctr).replace(".", ",") + "% · CPC " + brl(t.cpc) : "") + `</div>`;
+      const cs = (ads.campanhas || []).filter(c => c.gasto > 0);
+      if (cs.length) h += `<div style="height:12px"></div><div class="card"><table class="ig-posts"><thead><tr><th>Campanha</th><th>Situação</th><th style="text-align:right">Investido</th><th style="text-align:right">Conversas</th><th style="text-align:right">Custo/conversa</th></tr></thead><tbody>` +
+        cs.map(c => `<tr><td>${esc(c.nome)}</td><td>${esc(c.status === "ACTIVE" ? "ativa" : c.status === "PAUSED" ? "pausada" : (c.status || "").toLowerCase())}</td><td class="n">${brl(c.gasto)}</td><td class="n">${n(c.conversas)}</td><td class="n">${c.conversas ? brl(c.gasto / c.conversas) : "—"}</td></tr>`).join("") + `</tbody></table></div>`;
+      else h += `<div style="height:12px"></div><div class="card"><p class="nota" style="margin:0">Nenhum anúncio rodou nos últimos ${dias} dias.</p></div>`;
+    }
+    // Instagram
+    h += `<h3 style="margin:22px 2px 8px">Instagram${g.conta ? " · @" + esc(g.conta) : ""} · últimos ${dias} dias</h3>`;
+    if (g.erro) h += `<div class="card"><p class="nota" style="margin:0">Não consegui ler o Instagram: ${esc(g.erro)}</p></div>`;
+    else {
       const ganho = g.ganho_semana != null ? `${g.ganho_semana >= 0 ? "+" : ""}${n(g.ganho_semana)} desde ${dt(g.ganho_desde)}` : "o crescimento aparece depois de 7 dias de registro";
-      let h = `<div class="ig-kpis">` +
-        card("Seguidores" + (g.conta ? " · @" + g.conta : ""), n(g.seguidores), ganho) +
-        card("Posts nos últimos " + (g.periodo_dias || 7) + " dias", n(g.posts_periodo), g.posts_total != null ? n(g.posts_total) + " posts no perfil" : "") +
-        card("Alcance (" + (g.periodo_dias || 7) + " dias)", n(g.alcance), "contas únicas alcançadas") +
-        card("Visualizações (" + (g.periodo_dias || 7) + " dias)", n(g.visualizacoes), g.interacoes != null ? n(g.interacoes) + " interações" : "") + `</div>`;
-      const ps = g.posts || [];
-      h += `<div style="height:12px"></div><div class="card"><h3 style="font-size:18px;margin-bottom:8px">Posts da semana</h3>` + (ps.length
+      h += `<div class="ig-kpis">` + card("Seguidores", n(g.seguidores), ganho) + card("Visualizações", n(g.visualizacoes), g.interacoes != null ? n(g.interacoes) + " interações" : "") +
+        card("Alcance", n(g.alcance), g.alcance_somado ? "soma de janelas de 30 dias (pode repetir pessoas)" : "contas únicas alcançadas") +
+        card("Posts no período", n(g.posts_periodo), (g.posts_total != null ? n(g.posts_total) + " no perfil" : "") + (g.ultimo_post ? " · último em " + dt(g.ultimo_post) : "")) + `</div>`;
+      if (g.ultimo_post && (Date.now() - new Date(g.ultimo_post).getTime()) > 30 * 86400000)
+        h += `<div style="height:12px"></div><div class="card"><p class="nota" style="margin:0"><b>Atenção:</b> o último post publicado em @${esc(g.conta || "")} é de ${dt(g.ultimo_post)}. As visualizações do período vêm de posts antigos e do perfil. Se os posts novos saem por outra conta, ela precisa ser ligada aqui (INSTAGRAM_ID no config/.env).</p></div>`;
+      const ps = (g.posts && g.posts.length ? g.posts : g.posts_recentes) || [];
+      h += `<div style="height:12px"></div><div class="card"><h3 style="font-size:18px;margin-bottom:8px">${g.posts && g.posts.length ? "Posts do período" : "Últimos posts publicados"}</h3>` + (ps.length
         ? `<table class="ig-posts"><thead><tr><th>Data</th><th>Tipo</th><th>Legenda</th><th style="text-align:right">Curtidas</th><th style="text-align:right">Comentários</th></tr></thead><tbody>` +
           ps.map(p => `<tr><td>${esc(dt(p.data))}</td><td>${esc(p.tipo || "")}</td><td>${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.legenda || "abrir")}</a>` : esc(p.legenda || "")}</td><td class="n">${n(p.curtidas)}</td><td class="n">${n(p.comentarios)}</td></tr>`).join("") + `</tbody></table>`
-        : `<p class="nota" style="margin:0">Nenhum post publicado nos últimos ${g.periodo_dias || 7} dias.</p>`) + `</div>`;
-      if ((g.faltando || []).length) h += `<div style="height:12px"></div><div class="card"><p class="nota" style="margin:0"><b>Números que ainda não chegam:</b> ${g.faltando.map(esc).join(" · ")}</p></div>`;
-      alvo.innerHTML = h;
-    })
-    .catch(e => aviso(e && e.login ? 'Sua sessão expirou. <a href="/login">Entrar de novo</a>' : "Não consegui ler o Instagram agora (" + esc(String(e && e.message || e)) + "). Tente de novo em alguns minutos."));
+        : `<p class="nota" style="margin:0">Nenhum post encontrado.</p>`) + `</div>`;
+      if ((g.faltando || []).length) h += `<div style="height:12px"></div><div class="card"><p class="nota" style="margin:0"><b>Números que não chegaram:</b> ${g.faltando.map(esc).join(" · ")}</p></div>`;
+    }
+    alvo.innerHTML = h;
+    ligar();
+  });
 }
 
 function desenharInicio() {
@@ -1241,7 +1538,7 @@ function api(path, opt = {}) {
     return j;
   });
 }
-api("/api/auth/me").then(u => { if (u && u.nome) { NOME_USUARIO = u.nome.split(" ")[0]; QUEM.gestor[0] = u.nome; if (role === "gestor") desenharMenu(); } }).catch(() => {});
+api("/api/auth/me").then(u => { if (u && u.nome) { NOME_USUARIO = u.nome.split(" ")[0]; QUEM.gestor[0] = u.nome; $("#quem-logado").innerHTML = `<b>${esc(u.nome)}</b><small>${esc(u.email || "")} · <a href="/login" id="sair">sair</a></small>`; $("#sair").onclick = () => { try { localStorage.removeItem("esc_token"); } catch (e) {} }; if (role === "gestor") desenharMenu(); } }).catch(() => {});
 let primeiraLeitura = true;
 const VISTO = new Set();
 function carregarReal() {
@@ -1286,6 +1583,6 @@ function toast(msg, a) {
 
 // ritmo da interface
 setInterval(() => { if (!$("#v-agentes").hidden) { numeros(); desenharFeed(); atualizarStatusLista(); fichaViva(); } if (!$("#v-inicio").hidden) desenharInicio(); }, 500);
-desenharMenu(); abrir("agentes"); numeros(); desenharFeed();
+desenharMenu(); abrir(TELA_INICIAL); numeros(); desenharFeed();
 })();
 </script>
