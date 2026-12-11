@@ -38,5 +38,9 @@ echo Primeiro acesso? Crie o administrador em outra janela:
 echo   cd "%RAIZ%\SISTEMA\backend" ^&^& "%RAIZ%\.venv\Scripts\python.exe" seed_admin.py "Seu Nome" seu@email
 echo.
 start "" http://localhost:8000
-"%RAIZ%\.venv\Scripts\python.exe" -m uvicorn app.main_vps:app --host 127.0.0.1 --port 8000
+REM Acesso pela rede privada do Tailscale (liberar_acesso_tailscale.bat cria o arquivo abaixo;
+REM o Firewall so deixa entrar 100.64.0.0/10). Sem o arquivo: so este computador (127.0.0.1).
+set "ESC_HOST=127.0.0.1"
+if exist "%RAIZ%\config\acesso_tailscale.liberado" set "ESC_HOST=0.0.0.0"
+"%RAIZ%\.venv\Scripts\python.exe" -m uvicorn app.main_vps:app --host %ESC_HOST% --port 8000
 pause
