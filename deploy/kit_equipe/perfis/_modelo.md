@@ -5,6 +5,8 @@
 - Chamar de: NOME
 - Cargo / função: CARGO
 - OAB: não tem
+- Acesso: colaborador(a) — Claude e Infinitum só para consulta. Painel, VPS, robô, ZapSign, Asaas, Meta e
+  qualquer gravação no Infinitum ficam com o Dr. Wagner e o Dr. Thiago (sócios, acesso total).
 
 Esta é a pessoa do outro lado da conversa. Não perguntar quem é.
 

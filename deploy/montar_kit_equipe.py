@@ -13,8 +13,9 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 MOLDES = RAIZ / 'deploy' / 'kit_equipe'
 
-# skills que dependem do painel (banco sistema_esc.db / token do Instagram) ficam de fora
-SKILLS_FORA = {'mkt-instagram'}
+# fora do kit: o que depende do painel (banco sistema_esc.db / token do Instagram) e o que grava ou envia
+# (kit-contratacao cria pasta, mexe no card e manda pela ZapSign). Equipe = Claude + Infinitum so consulta.
+SKILLS_FORA = {'mkt-instagram', 'kit-contratacao'}
 
 ARQUIVOS = [
     'SISTEMA/backend/app/__init__.py',
