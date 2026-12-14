@@ -3,6 +3,7 @@ config/*
 *.env
 .env*
 !.env.example
+config/zapsign.env
 .venv/
 __pycache__/
 *.pyc

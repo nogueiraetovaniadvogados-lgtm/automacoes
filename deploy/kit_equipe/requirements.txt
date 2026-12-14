@@ -4,3 +4,4 @@ python-dotenv
 openpyxl
 pypdf
 docx2pdf
+pywin32
