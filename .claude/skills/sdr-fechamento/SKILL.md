@@ -1,6 +1,6 @@
-﻿---
+---
 name: sdr-fechamento
-description: Fechamento do dia do SDR (17h30). Puxa os números que a SDR marcou no Painel da SDR, marca os compromissos cumpridos, gera o relatório (resultado do dia, acumulado do mês e desempenho, com contratos do ZapSign), salva na pasta do SDR e envia ao Dr. Wagner. Use quando o SDR digitar /sdr-fechamento ou pedir "fechar o dia", "relatório do dia".
+description: Fechamento do dia do SDR (17h30). Puxa os números que a SDR marcou no Painel da SDR, marca os compromissos cumpridos, gera o relatório (resultado do dia, acumulado do mês e desempenho, com contratos do ZapSign), salva na pasta do SDR (o sistema central envia por e-mail). Use quando o SDR digitar /sdr-fechamento ou pedir "fechar o dia", "relatório do dia".
 ---
 
 # sdr-fechamento: fechar o dia do SDR
@@ -31,10 +31,10 @@ julgamento e siga.
 Registre um resumo de até 3 linhas com `diario.py fechamento "Funcionou: ... | Travou: ... | Precisa: ..."`.
 
 ## 4. Relatório
-Rode `relatorio.py --salvar --email`. Ele junta o dia, o mês (todos os dias registrados + contratos
-assinados no ZapSign, separados em Família e Trabalhista pela cláusula do objeto), calcula o desempenho,
-salva o .md na pasta do mês e envia ao Dr. Wagner pelo Outlook. Se o envio falhar, diga que o relatório
-ficou salvo e mostre o caminho.
+Rode `relatorio.py --salvar`. Ele junta o dia, o mês (todos os dias registrados + contratos
+assinados no ZapSign, separados em Família e Motoristas pela cláusula do objeto), calcula o desempenho
+e salva o .md na pasta do mês. **Não envie e-mail daqui:** o sistema central manda o relatório pelo
+Gmail do escritório em até 15 minutos. Diga à SDR que o relatório ficou salvo e mostre o caminho.
 
 ## 5. Fechar com ela
 Mostre a linha "Metas do dia cumpridas" e a projeção do mês. Diga, em uma frase, qual é o número que mais

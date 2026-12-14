@@ -1,9 +1,9 @@
-﻿"""Relatório do fim do dia do SDR: resultado do dia, acumulado do mês e desempenho.
+"""Relatório do fim do dia do SDR: resultado do dia, acumulado do mês e desempenho.
 
 Uso (na pasta do kit):
   .venv\\Scripts\\python .claude\\skills\\sdr-manha\\relatorio.py              (mostra na tela)
   .venv\\Scripts\\python .claude\\skills\\sdr-manha\\relatorio.py --salvar     (salva o .md na pasta do mês)
-  .venv\\Scripts\\python .claude\\skills\\sdr-manha\\relatorio.py --salvar --email   (salva e envia pelo Outlook)
+  .venv\\Scripts\\python .claude\\skills\\sdr-manha\\relatorio.py --salvar --email   (salva e envia pelo Gmail: só no sistema central)
 """
 import calendar
 import datetime as dt
@@ -17,7 +17,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import diario  # noqa: E402
 import painel  # noqa: E402
 
-EMAIL_PARA = 'wagner@nogueiraetovani.com.br'
 CONTRATOS_POR_REUNIAO = 3   # estimativa: 1 contrato a cada 3 reuniões
 HOJE = dt.date.today()
 
@@ -138,8 +137,7 @@ def salvar(txt):
     return p
 
 
-def enviar(txt, anexo):
-    import win32com.client
+def corpo_html(txt):
     corpo = []
     for linha in txt.splitlines():
         e = html.escape(linha)
@@ -149,12 +147,29 @@ def enviar(txt, anexo):
             corpo.append(f'<h3 style="color:#1F3A5F;margin-bottom:4px">{e[3:]}</h3>')
         elif linha:
             corpo.append(f'<div>{e}</div>')
-    m = win32com.client.Dispatch('Outlook.Application').CreateItem(0)
-    m.To = EMAIL_PARA
-    m.Subject = f'Relatório do SDR - {HOJE:%d/%m/%Y}'
-    m.HTMLBody = '<div style="font-family:Arial;font-size:11pt">' + ''.join(corpo) + '</div>'
-    m.Attachments.Add(anexo)
-    m.Send()
+    return '<div style="font-family:Arial;font-size:11pt">' + ''.join(corpo) + '</div>'
+
+
+def enviar(txt, anexo, assunto=None):
+    """Envia pelo Gmail do escritório (SMTP com senha de app). Roda no sistema central, não na máquina da SDR:
+    SDR_GMAIL_USUARIO e SDR_GMAIL_SENHA_APP no config/.env; SDR_EMAIL_PARA (padrão: o próprio Gmail)."""
+    import smtplib
+    from email.message import EmailMessage
+    usuario, senha = os.getenv('SDR_GMAIL_USUARIO', '').strip(), os.getenv('SDR_GMAIL_SENHA_APP', '').replace(' ', '')
+    if not usuario or not senha:
+        raise RuntimeError('SDR_GMAIL_USUARIO / SDR_GMAIL_SENHA_APP não estão no config/.env')
+    para = os.getenv('SDR_EMAIL_PARA', '').strip() or usuario
+    msg = EmailMessage()
+    msg['From'], msg['To'] = usuario, para
+    msg['Subject'] = assunto or f'Relatório do SDR - {HOJE:%d/%m/%Y}'
+    msg.set_content(txt)
+    msg.add_alternative(corpo_html(txt), subtype='html')
+    with open(anexo, 'rb') as f:
+        msg.add_attachment(f.read(), maintype='text', subtype='markdown', filename=os.path.basename(anexo))
+    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=60) as s:
+        s.login(usuario, senha)
+        s.send_message(msg)
+    return para
 
 
 def main():
@@ -164,8 +179,7 @@ def main():
         p = salvar(txt)
         print(f'Salvo em: {p}')
         if '--email' in sys.argv:
-            enviar(txt, p)
-            print(f'Enviado para {EMAIL_PARA}')
+            print(f'Enviado para {enviar(txt, p)}')
 
 
 if __name__ == '__main__':
