@@ -150,14 +150,35 @@ def corpo_html(txt):
     return '<div style="font-family:Arial;font-size:11pt">' + ''.join(corpo) + '</div>'
 
 
+TOKEN_GMAIL = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'config', 'token_gmail_sdr.json')
+ESCOPO_GMAIL = ['https://www.googleapis.com/auth/gmail.send']
+
+
+def _gmail_api():
+    """Serviço do Gmail pela autorização do navegador (config/token_gmail_sdr.json, criado por sdr_gmail_autorizar)."""
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+    cred = Credentials.from_authorized_user_file(TOKEN_GMAIL, ESCOPO_GMAIL)
+    if not cred.valid:
+        cred.refresh(Request())
+        with open(TOKEN_GMAIL, 'w', encoding='utf-8') as f:
+            f.write(cred.to_json())
+    return build('gmail', 'v1', credentials=cred, cache_discovery=False)
+
+
 def enviar(txt, anexo, assunto=None):
-    """Envia pelo Gmail do escritório (SMTP com senha de app). Roda no sistema central, não na máquina da SDR:
-    SDR_GMAIL_USUARIO e SDR_GMAIL_SENHA_APP no config/.env; SDR_EMAIL_PARA (padrão: o próprio Gmail)."""
-    import smtplib
+    """Envia pelo Gmail do escritório. Roda no sistema central, não na máquina da SDR.
+    Preferência: autorização do navegador (config/token_gmail_sdr.json); senão, SMTP com SDR_GMAIL_SENHA_APP.
+    SDR_GMAIL_USUARIO no config/.env; SDR_EMAIL_PARA (padrão: o próprio Gmail)."""
+    import base64
     from email.message import EmailMessage
     usuario, senha = os.getenv('SDR_GMAIL_USUARIO', '').strip(), os.getenv('SDR_GMAIL_SENHA_APP', '').replace(' ', '')
-    if not usuario or not senha:
-        raise RuntimeError('SDR_GMAIL_USUARIO / SDR_GMAIL_SENHA_APP não estão no config/.env')
+    if not usuario:
+        raise RuntimeError('SDR_GMAIL_USUARIO não está no config/.env')
+    tem_token = os.path.exists(TOKEN_GMAIL)
+    if not tem_token and not senha:
+        raise RuntimeError('Gmail não autorizado: rode deploy\\windows\\sdr_gmail_autorizar.bat')
     para = os.getenv('SDR_EMAIL_PARA', '').strip() or usuario
     msg = EmailMessage()
     msg['From'], msg['To'] = usuario, para
@@ -166,9 +187,14 @@ def enviar(txt, anexo, assunto=None):
     msg.add_alternative(corpo_html(txt), subtype='html')
     with open(anexo, 'rb') as f:
         msg.add_attachment(f.read(), maintype='text', subtype='markdown', filename=os.path.basename(anexo))
-    with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=60) as s:
-        s.login(usuario, senha)
-        s.send_message(msg)
+    if tem_token:
+        bruto = base64.urlsafe_b64encode(msg.as_bytes()).decode('ascii')
+        _gmail_api().users().messages().send(userId='me', body={'raw': bruto}).execute()
+    else:
+        import smtplib
+        with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=60) as s:
+            s.login(usuario, senha)
+            s.send_message(msg)
     return para
 
 
