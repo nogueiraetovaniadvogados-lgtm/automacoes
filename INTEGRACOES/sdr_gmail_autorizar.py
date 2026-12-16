@@ -26,7 +26,7 @@ def main():
     fluxo = InstalledAppFlow.from_client_secrets_file(CLIENTE, ESCOPO)
     cred = fluxo.run_local_server(
         port=0, open_browser=True, login_hint=os.getenv('SDR_GMAIL_USUARIO') or None,
-        authorization_prompt_message='Abrindo o navegador: entre com a conta do escritório e clique em Permitir.',
+        authorization_prompt_message='Abra este endereço, entre com a conta do escritório e clique em Permitir:\n{url}\n',
         success_message='Pronto: o relatório do SDR já pode sair pelo Gmail. Pode fechar esta aba.')
     with open(TOKEN, 'w', encoding='utf-8') as f:
         f.write(cred.to_json())
