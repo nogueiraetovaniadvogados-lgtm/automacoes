@@ -14,8 +14,8 @@ A SDR registra o dia nos botões do painel (https://claude.ai/artifact/AiFt2zUST
   path `data/users/u_sixNpLSUzH6EbxIBi8UYIw/lists/dias/AAAA-MM-DD` (data de hoje).
   (O id do usuário é o da conta Claude em que o painel é usado; se a SDR passar a usar outra conta,
   descubra o id novo com `db_whoami`.)
-- Grave **só** os campos `c`, `m` e `rot` do documento num arquivo temporário (ex.: `%TEMP%\painel_hoje.json`)
-  e rode `diario.py painel @%TEMP%\painel_hoje.json`.
+- Grave **só** os campos `c`, `m` e `rot` do documento no arquivo `.claude\skills\sdr-manha\painel_hoje.json`
+  (sempre esse caminho: ele já está liberado) e rode `diario.py painel @.claude\skills\sdr-manha\painel_hoje.json`.
 - Se a ferramenta não estiver disponível ou o documento não existir: peça à SDR para ler os números
   na tela do painel (aba Hoje) e registre com `diario.py corrigir lig=.. atd=.. wpp=.. upd=.. qual=.. ofer=.. agd=.. fup=.. mov=..`.
 - Mostre os números em uma linha e pergunte: "Está igual ao painel?".
