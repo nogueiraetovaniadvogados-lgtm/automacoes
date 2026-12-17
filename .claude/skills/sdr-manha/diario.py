@@ -83,6 +83,12 @@ def texto(d):
         or ['(nenhum)']
     if d.get('manha'):
         linhas += ['', '## Conversa da manhã', d['manha']]
+    conf = d.get('conferencia')
+    if conf:
+        linhas += ['', '## Fila do dia (conferência no Infinitum)',
+                   f'- {conf["total"]} leads · com registro no card: {conf["com_registro"]} · '
+                   f'sem registro: {len(conf["sem_registro"])}']
+        linhas += [f'- sem registro: {n}' for n in conf['sem_registro']]
     linhas += ['', '## Anotações']
     linhas += [f'- {n["hora"]} {n["texto"]}' for n in d['notas']] or ['(nenhuma)']
     if d.get('fechamento'):

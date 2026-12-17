@@ -93,9 +93,15 @@ metas do dia no próprio painel. Depois registre no diário de hoje:
 (o resumo da manhã em até 5 linhas: placar, o que travou ontem, ações de hoje com números, o que ela
 precisa do Dr. Wagner / Dr. Thiago).
 
+## 6. Montar a fila do dia no painel
+
+Logo depois de registrar os compromissos, siga a skill `sdr-fila` (fila.py + gravação no Painel da SDR).
+Se ela combinou um bloco da base parada diferente de 20 leads, passe `--base N`. A fila leva os
+compromissos para o topo do painel e é renovada sozinha às 13h e às 16h.
+
 Termine com uma frase de incentivo curta e concreta, ligada ao número do dia. Nada de discurso. E
-lembre: **"Durante o dia, registre tudo nos botões do Painel da SDR (atalho SDR - Painel). Às 17h30
-abro o fechamento e puxo os números de lá."**
+lembre: **"Sua fila de hoje está no Painel da SDR, na ordem de prioridade. Registre cada resultado nos
+botões do painel e atualize o card no Infinitum (próxima ação e data): às 17h30 o fechamento confere card por card."**
 
 ## Regras
 - O Infinitum só é **lido**. Não crie, mova nem edite cards pela API: quem atualiza o card é o SDR, na tela.

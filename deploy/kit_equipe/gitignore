@@ -18,3 +18,4 @@ SISTEMA/backend/app/juridico/modelos/
 # perfil de cada pessoa (um por máquina)
 CLAUDE.local.md
 .claude/settings.local.json
+.claude/skills/sdr-manha/*_hoje.json

@@ -75,7 +75,25 @@
       "Write(./.claude/skills/sdr-manha/painel_hoje.json)",
       "Edit(./.claude/skills/sdr-manha/painel_hoje.json)",
       "mcp__claude-artifacts__db_get",
-      "mcp__claude-artifacts__db_whoami"
+      "mcp__claude-artifacts__db_whoami",
+      "Bash(.venv\\Scripts\\python .claude\\skills\\sdr-manha\\fila.py:*)",
+      "PowerShell(.venv\\Scripts\\python .claude\\skills\\sdr-manha\\fila.py:*)",
+      "Bash(.venv\\Scripts\\python .claude/skills/sdr-manha/fila.py:*)",
+      "PowerShell(.venv\\Scripts\\python .claude/skills/sdr-manha/fila.py:*)",
+      "Bash(.venv\\Scripts\\python.exe .claude\\skills\\sdr-manha\\fila.py:*)",
+      "PowerShell(.venv\\Scripts\\python.exe .claude\\skills\\sdr-manha\\fila.py:*)",
+      "Bash(.venv\\Scripts\\python.exe .claude/skills/sdr-manha/fila.py:*)",
+      "PowerShell(.venv\\Scripts\\python.exe .claude/skills/sdr-manha/fila.py:*)",
+      "Bash(.venv/Scripts/python .claude\\skills\\sdr-manha\\fila.py:*)",
+      "PowerShell(.venv/Scripts/python .claude\\skills\\sdr-manha\\fila.py:*)",
+      "Bash(.venv/Scripts/python .claude/skills/sdr-manha/fila.py:*)",
+      "PowerShell(.venv/Scripts/python .claude/skills/sdr-manha/fila.py:*)",
+      "Bash(.venv/Scripts/python.exe .claude\\skills\\sdr-manha\\fila.py:*)",
+      "PowerShell(.venv/Scripts/python.exe .claude\\skills\\sdr-manha\\fila.py:*)",
+      "Bash(.venv/Scripts/python.exe .claude/skills/sdr-manha/fila.py:*)",
+      "PowerShell(.venv/Scripts/python.exe .claude/skills/sdr-manha/fila.py:*)",
+      "mcp__claude-artifacts__db_write",
+      "Read(./.claude/skills/sdr-manha/fila_hoje.json)"
     ]
   },
   "hooks": {

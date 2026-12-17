@@ -89,6 +89,16 @@ def montar():
         L += [f'{i}. {x["texto"]} - {x.get("status") or "sem status"}' for i, x in enumerate(dia['compromissos'], 1)]
     else:
         L += ['', 'Compromissos do dia: não registrados (a conversa da manhã não foi feita).']
+    conf = dia.get('conferencia')
+    if conf:
+        L += ['', f'Fila do dia conferida no Infinitum: {conf["total"]} leads · com registro no card: '
+                  f'{conf["com_registro"]} ({pct(conf["com_registro"], conf["total"])}) · '
+                  f'sem registro: {len(conf["sem_registro"])}']
+        if conf['sem_registro']:
+            L.append('- Sem registro: ' + ', '.join(conf['sem_registro'][:15])
+                     + (f' e mais {len(conf["sem_registro"]) - 15}' if len(conf['sem_registro']) > 15 else ''))
+    else:
+        L += ['', 'Fila do dia: não conferida no Infinitum (fila não gerada ou conferência não rodou).']
 
     n = len(mes)
     L += ['', '## Acumulado do mês',

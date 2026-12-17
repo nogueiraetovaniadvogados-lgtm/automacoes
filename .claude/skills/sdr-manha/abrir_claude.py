@@ -2,6 +2,7 @@
 
 Usado pelo Agendador de Tarefas:
   pythonw abrir_claude.py /sdr-manha        (dias úteis 9h10)
+  pythonw abrir_claude.py /sdr-fila         (dias úteis 13h e 16h: renova a fila do painel)
   pythonw abrir_claude.py /sdr-fechamento   (dias úteis 17h30)
 
 Usa o Claude que vem dentro da extensão do VS Code (a versão mais nova instalada).
@@ -15,7 +16,7 @@ import sys
 
 KIT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 COMANDO = sys.argv[1] if len(sys.argv) > 1 else '/sdr-manha'
-TITULOS = {'/sdr-manha': 'Manhã do SDR', '/sdr-fechamento': 'Fechamento do dia - SDR'}
+TITULOS = {'/sdr-manha': 'Manhã do SDR', '/sdr-fila': 'Fila do painel - SDR', '/sdr-fechamento': 'Fechamento do dia - SDR'}
 
 
 def achar_claude():
